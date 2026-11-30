@@ -1,5 +1,6 @@
 import { isValidElement, useEffect, useEffectEvent, useRef, type ReactNode } from 'react';
 
+import { SHEET_BLEED } from '../components/index.ts';
 import { centredCard } from '../core/index.ts';
 
 // The user asked the system for less motion: the carousel then jumps to a card.
@@ -72,7 +73,7 @@ export function RouteCarousel({
       data-testid={testId}
       // Vertical moves stay the sheet's own; the next card shows at the edge.
       className={
-        'relative m-0 flex list-none snap-x snap-mandatory gap-2 overflow-x-auto p-0 pb-1 ' +
+        `${SHEET_BLEED} relative flex list-none snap-x snap-mandatory gap-2 overflow-x-auto pb-1 ` +
         '[scrollbar-width:none] [&::-webkit-scrollbar]:hidden'
       }
       // The user takes over from a move the carousel made by itself, or the move is over.

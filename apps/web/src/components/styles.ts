@@ -9,6 +9,15 @@ export const FLOATING_BUTTON =
 /** A round button with an icon alone, on a surface. */
 export const ICON_BUTTON = 'grid size-touch flex-none place-items-center rounded-full text-ink hover:bg-surface-2';
 
+/**
+ * The edge-to-edge width of a phone sheet, for what scrolls sideways inside it. The sheet pads its content, and a
+ * scroller clips at its own edge, so one that kept the padding outside would cut what it holds short of the screen:
+ * it takes the padding in instead, and the content within stays where it was.
+ */
+export const SHEET_BLEED =
+  '-ml-[calc(env(safe-area-inset-left)+--spacing(4))] -mr-[calc(env(safe-area-inset-right)+--spacing(4))] ' +
+  'pr-safe-4 pl-safe-4';
+
 // A desktop panel floats over the map inside a frame that only places it: the frame is as tall as the panel, within the
 // screen, and carries the tab that folds it, in the middle of its outer edge. Folded, the frame slides out of the screen
 // up to its tab, which keeps its height. One string for each height: Tailwind finds a class only when it is written
