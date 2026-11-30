@@ -73,7 +73,8 @@ export function RoutePace({
   return (
     <div data-testid="routes-pace" className="flex items-center gap-0.5 text-sm text-ink-2">
       {pencil}
-      <span className="-ml-1 flex min-h-touch items-center">
+      {/* The negative margin tucks the text against the pencil; without a pencil it would push the text out of the row. */}
+      <span className={`${pencil ? '-ml-1 ' : ''}flex min-h-touch items-center`}>
         {/* The row is tight: the figures read alone where the desktop column is narrow, and the full label stays for
             assistive technology. */}
         <span className="sr-only">{t.estimatedPace(formatPace(pace, paceUnit, language))}</span>

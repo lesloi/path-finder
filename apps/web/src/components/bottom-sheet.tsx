@@ -1,5 +1,7 @@
 import { useEffectEvent, useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react';
 
+import { SHEET_BLEED } from './styles.ts';
+
 // A drag of the handle longer than this, in px, moves the sheet instead of toggling it.
 const SWIPE_PX = 30;
 // While it follows the finger, the sheet stays between these heights: in screen units, as the classes are.
@@ -171,7 +173,7 @@ export function BottomSheet({
         // The scroll padding is the height of a primary button and its backdrop, which a view may pin to the bottom
         // (`sticky`): what takes the focus scrolls clear of it, not under it.
         className={
-          'flex scroll-pb-[calc(var(--spacing-touch)+--spacing(3))] flex-col gap-3 overflow-y-auto ' +
+          `${SHEET_BLEED} flex scroll-pb-[calc(var(--spacing-touch)+--spacing(3))] flex-col gap-3 overflow-y-auto ` +
           (folded ? 'max-h-0 flex-none' : 'min-h-0')
         }
       >
