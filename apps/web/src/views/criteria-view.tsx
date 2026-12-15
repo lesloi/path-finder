@@ -1518,8 +1518,8 @@ function StartPointField({
           role="listbox"
           aria-label={t.placeResults}
           className={
-            'absolute top-full right-0 left-0 z-20 mt-1 max-h-80 overflow-y-auto rounded-lg border border-border ' +
-            'bg-surface p-2 shadow-float'
+            // In the flow, not floating: the panel already scrolls, and an inner scroll hides that there are more results.
+            'mt-1 rounded-lg border border-border bg-surface p-2'
           }
         >
           {places.length === 0 ? (
