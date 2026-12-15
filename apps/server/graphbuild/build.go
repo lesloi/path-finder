@@ -216,6 +216,46 @@ func wayAttrs(w rawWay) uint32 {
 	return uint32(w.kind) | uint32(w.surf)<<8 | uint32(w.flags)<<16 | uint32(w.modes)<<24
 }
 
+// ExtractTime is when the OSM data of the extracts was made: the oldest replication timestamp of their headers,
+// since the graph is only as fresh as its stalest extract. It is the zero time when an extract does not say.
+func ExtractTime(paths []string) (time.Time, error) {
+	var oldest time.Time
+	unknown := false
+	for _, path := range paths {
+		t, err := extractTime(path)
+		if err != nil {
+			return time.Time{}, err
+		}
+		if t.IsZero() {
+			unknown = true
+		} else if oldest.IsZero() || t.Before(oldest) {
+			oldest = t
+		}
+	}
+	if unknown {
+		return time.Time{}, nil
+	}
+	return oldest, nil
+}
+
+func extractTime(path string) (time.Time, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return time.Time{}, err
+	}
+	defer f.Close()
+	sc := osmpbf.New(context.Background(), f, 1)
+	defer sc.Close()
+	h, err := sc.Header()
+	if err != nil {
+		return time.Time{}, fmt.Errorf("%s: %w", path, err)
+	}
+	if h == nil {
+		return time.Time{}, nil
+	}
+	return h.ReplicationTimestamp, nil
+}
+
 // readWays reads the ways of an extract that at least one travel mode can use.
 func readWays(path string) ([]rawWay, error) {
 	f, err := os.Open(path)
@@ -290,6 +330,10 @@ func Build(pbfPaths []string, demDir string, proj elevation.Projection, outPath 
 		return fmt.Errorf("%w in %s", elevation.ErrNoTile, demDir)
 	}
 
+	dataTime, err := ExtractTime(pbfPaths)
+	if err != nil {
+		return err
+	}
 	var ways []rawWay
 	for _, path := range pbfPaths {
 		w, err := readWays(path)
@@ -334,7 +378,7 @@ func Build(pbfPaths []string, demDir string, proj elevation.Projection, outPath 
 	if err != nil {
 		return err
 	}
-	return finish(p, demDir, ways, lat, lon, elev, outPath)
+	return finish(p, demDir, ways, lat, lon, elev, outPath, dataTime)
 }
 
 // sample reads the tiles that load gives and returns the elevation of the candidate nodes. The tiles are
@@ -349,7 +393,7 @@ func sample(p progress, load func() (*elevation.DEM, error), lat, lon []int32) (
 }
 
 // finish assembles the graph from the ways and the elevation of the candidate nodes, and writes it.
-func finish(p progress, demDir string, ways []rawWay, lat, lon []int32, elev []int32, outPath string) error {
+func finish(p progress, demDir string, ways []rawWay, lat, lon []int32, elev []int32, outPath string, dataTime time.Time) error {
 	// Go gives the tiles back at the next collection: it is asked for before the graph takes its memory.
 	runtime.GC()
 	p.step("elevation sampled")
@@ -360,7 +404,7 @@ func finish(p progress, demDir string, ways []rawWay, lat, lon []int32, elev []i
 		return errors.New(noEdges(demDir))
 	}
 
-	if err := engine.WriteGraph(outPath, nodes, off, edges); err != nil {
+	if err := engine.WriteGraphDated(outPath, nodes, off, edges, dataTime); err != nil {
 		return err
 	}
 	st, _ := os.Stat(outPath)

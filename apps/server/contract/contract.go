@@ -112,9 +112,12 @@ type Route struct {
 func CoverageCellsPerDegree() int { return int(math.Round(1 / bounds.CoverageCell)) }
 
 // Coverage is the answer of GET /api/v1/coverage: the cells of the grid where routes can start, each as
-// west, south, east and north in degrees. A place in none of them has no way in the graph served.
+// west, south, east and north in degrees. A place in none of them has no way in the graph served. DataTime is the
+// instant (RFC 3339, UTC) of the map: when its OSM data was extracted or, for a graph that does not say, when its file
+// was written. The web app shows it in the user's time zone. It is left out only when there is no graph.
 type Coverage struct {
-	Cells [][4]float64 `json:"cells"`
+	Cells    [][4]float64 `json:"cells"`
+	DataTime string       `json:"dataTime,omitempty"`
 }
 
 // POI is a point of interest of a tile: a water point, a viewpoint or toilets, at longitude and latitude.

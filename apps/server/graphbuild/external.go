@@ -437,6 +437,10 @@ func readAhead() int { return min(runtime.GOMAXPROCS(0), maxReaders) }
 // with the memory of a few sorts, a few tiles and a few numbers per node, and the rest on disk below opts.Tmp.
 func BuildOnDisk(pbf, demDir string, proj elevation.Projection, outPath string, opts Options, log io.Writer) (Report, error) {
 	var rep Report
+	dataTime, err := ExtractTime([]string{pbf})
+	if err != nil {
+		return rep, err
+	}
 	opts = opts.withDefaults(outPath)
 	p := progress{log, time.Now()}
 	dem, err := elevation.OpenLazy(demDir, proj, opts.Cache, readAhead())
@@ -625,6 +629,7 @@ func BuildOnDisk(pbf, demDir string, proj elevation.Projection, outPath string, 
 		return rep, err
 	}
 	defer graph.Abort()
+	graph.SetDataTime(dataTime)
 	for _, c := range cells {
 		if err := graph.GridCell(c); err != nil {
 			return rep, err

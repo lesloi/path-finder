@@ -1,9 +1,11 @@
 package engine
 
 import (
+	"os"
 	"path/filepath"
 	"reflect"
 	"testing"
+	"time"
 
 	"github.com/lesloi/path-finder/apps/server/contract"
 )
@@ -127,5 +129,94 @@ func TestCoverageLeavesOutWhatIsPastTheSnapDistance(t *testing.T) {
 	}
 	if got := z.Coverage(); !reflect.DeepEqual(got, [][4]float64{{6.1, 45.9, 6.2, 46}}) {
 		t.Errorf("coverage = %v", got)
+	}
+}
+
+// stampGraph sets the date of the data in the header of a graph file, as a build from a dated extract does.
+func stampGraph(t *testing.T, dir string, stamp time.Time) {
+	t.Helper()
+	path := filepath.Join(dir, GraphFileName)
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	head, ok := readGraphHead(data)
+	if !ok {
+		t.Fatal("not a graph file")
+	}
+	head.dataTime = stamp.Unix()
+	copy(data, head.encode())
+	if err := os.WriteFile(path, data, 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestDataTimeIsTheOldestOfTheZones(t *testing.T) {
+	// Arrange
+	dir := t.TempDir()
+	old, recent := time.Date(2026, 12, 1, 21, 0, 0, 0, time.UTC), time.Date(2026, 12, 14, 21, 0, 0, 0, time.UTC)
+	writeZone(t, filepath.Join(dir, "annecy"), squareAt(45.905, 6.11, 0.002))
+	writeZone(t, filepath.Join(dir, "brittany"), squareAt(48.01, -2.51, 0.02))
+	stampGraph(t, filepath.Join(dir, "annecy"), recent)
+	stampGraph(t, filepath.Join(dir, "brittany"), old)
+
+	// Act
+	z, err := OpenZones(dir, footKey("any"), footKey("paved"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer z.close()
+
+	// Assert
+	if got := z.DataTime(); !got.Equal(old) {
+		t.Errorf("DataTime = %v, want %v", got, old)
+	}
+}
+
+// touchGraph sets the modification time of the graph file of a zone, which is when it was built or last copied.
+func touchGraph(t *testing.T, dir string, at time.Time) {
+	t.Helper()
+	if err := os.Chtimes(filepath.Join(dir, GraphFileName), at, at); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestDataTimeFallsBackOnTheDateOfTheFileWhenAZoneHasNone(t *testing.T) {
+	// Arrange: the undated zone is older, as a file, than the dated one
+	dir := t.TempDir()
+	fileDate := time.Date(2026, 11, 2, 0, 49, 0, 0, time.UTC)
+	writeZone(t, filepath.Join(dir, "annecy"), squareAt(45.905, 6.11, 0.002))
+	writeZone(t, filepath.Join(dir, "brittany"), squareAt(48.01, -2.51, 0.02))
+	stampGraph(t, filepath.Join(dir, "annecy"), time.Date(2026, 12, 14, 21, 0, 0, 0, time.UTC))
+	touchGraph(t, filepath.Join(dir, "brittany"), fileDate)
+
+	// Act
+	z, err := OpenZones(dir, footKey("any"), footKey("paved"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer z.close()
+
+	// Assert
+	if got := z.DataTime(); !got.Equal(fileDate) {
+		t.Errorf("DataTime = %v, want %v, the date of the undated zone's file", got, fileDate)
+	}
+}
+
+func TestReloadBringsTheDateOfTheFilesItMaps(t *testing.T) {
+	dir := t.TempDir()
+	writeZone(t, dir, squareAt(45.905, 6.11, 0.002))
+	stampGraph(t, dir, time.Date(2026, 12, 1, 21, 0, 0, 0, time.UTC))
+	r := newReloader(t, dir)
+	later := time.Date(2026, 12, 14, 21, 0, 0, 0, time.UTC)
+
+	replaceZone(t, dir, squareAt(45.905, 6.11, 0.002))
+	stampGraph(t, dir, later)
+	if swapped, err := r.Reload(); err != nil || !swapped {
+		t.Fatalf("reload = %v, %v", swapped, err)
+	}
+
+	if got := r.DataTime(); !got.Equal(later) {
+		t.Errorf("DataTime after the reload = %v, want %v", got, later)
 	}
 }

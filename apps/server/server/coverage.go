@@ -8,12 +8,13 @@ import (
 	"slices"
 	"strings"
 	"sync/atomic"
+	"time"
 
 	"github.com/lesloi/path-finder/apps/server/contract"
 )
 
-// coverageCache keeps the answer of GET /api/v1/coverage for the cells it was built from. The cells
-// are compared on every request, which is cheap, and the JSON and its validator are only built when
+// coverageCache keeps the answer of GET /api/v1/coverage for the cells and the instant of the data it was built from.
+// They are compared on every request, which is cheap, and the JSON and its validator are only built when
 // they change: a reload that leaves the coverage alone keeps both. A source must return its cells
 // read-only: a change made in place would go unseen.
 type coverageCache struct {
@@ -22,18 +23,24 @@ type coverageCache struct {
 
 type coverageAnswer struct {
 	cells [][4]float64
+	at    string // the instant of the data, RFC 3339 in UTC; empty when there is no graph
 	body  []byte
 	etag  string
 }
 
-func (c *coverageCache) get(cells [][4]float64) *coverageAnswer {
+func (c *coverageCache) get(cells [][4]float64, dataTime time.Time) *coverageAnswer {
 	if cells == nil {
 		cells = [][4]float64{} // an empty coverage is a list, never null
 	}
-	if a := c.answer.Load(); a != nil && slices.Equal(a.cells, cells) {
+	// The instant, not a day: the web app picks the day in the time zone of the user.
+	var at string
+	if !dataTime.IsZero() {
+		at = dataTime.UTC().Format(time.RFC3339)
+	}
+	if a := c.answer.Load(); a != nil && a.at == at && slices.Equal(a.cells, cells) {
 		return a
 	}
-	body, err := json.Marshal(contract.Coverage{Cells: cells})
+	body, err := json.Marshal(contract.Coverage{Cells: cells, DataTime: at})
 	if err != nil {
 		panic("server: encoding coverage: " + err.Error()) // cells are numbers: it cannot fail
 	}
@@ -43,6 +50,7 @@ func (c *coverageCache) get(cells [][4]float64) *coverageAnswer {
 	// first requests may each build an answer; either is the same.
 	a := &coverageAnswer{
 		cells: slices.Clone(cells),
+		at:    at,
 		body:  body,
 		etag:  `"` + hex.EncodeToString(sum[:]) + `"`,
 	}

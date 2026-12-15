@@ -535,6 +535,13 @@ func TestRateLimitTableHasABound(t *testing.T) {
 type coverageFunc func() [][4]float64
 
 func (f coverageFunc) Coverage() [][4]float64 { return f() }
+func (f coverageFunc) DataTime() time.Time    { return time.Time{} }
+
+// datedCoverage is a coverage of one cell whose data was extracted at a given time.
+type datedCoverage struct{ at time.Time }
+
+func (d datedCoverage) Coverage() [][4]float64 { return [][4]float64{{6, 45.8, 6.1, 45.9}} }
+func (d datedCoverage) DataTime() time.Time    { return d.at }
 
 func TestCoverageAnswersTheCellsOfTheSource(t *testing.T) {
 	h := newServer(t, func(c *Config) {
@@ -734,5 +741,43 @@ func TestWithoutPOIDirTheTileRouteIsNotServed(t *testing.T) {
 
 	if strings.Contains(got.Body.String(), "pois") {
 		t.Errorf("body %q", got.Body.String())
+	}
+}
+
+func TestCoverageTellsTheInstantTheDataWasExtractedInUTC(t *testing.T) {
+	// Arrange: a time given in another zone, which the web app converts to the one of the user
+	at := time.Date(2026, 12, 15, 0, 30, 0, 0, time.FixedZone("CET", 3600))
+	h := newServer(t, func(c *Config) { c.Coverage = datedCoverage{at} })
+
+	// Act
+	rec := do(h, http.MethodGet, "/api/v1/coverage", "", "", nil)
+
+	// Assert
+	if got := strings.TrimSpace(rec.Body.String()); got != `{"cells":[[6,45.8,6.1,45.9]],"dataTime":"2026-12-14T23:30:00Z"}` {
+		t.Errorf("body %s", got)
+	}
+}
+
+func TestCoverageValidatorChangesWithTheDateOfTheData(t *testing.T) {
+	before := newServer(t, func(c *Config) { c.Coverage = datedCoverage{time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)} })
+	after := newServer(t, func(c *Config) { c.Coverage = datedCoverage{time.Date(2026, 12, 14, 0, 0, 0, 0, time.UTC)} })
+
+	first := do(before, http.MethodGet, "/api/v1/coverage", "", "", nil).Header().Get("ETag")
+	second := do(after, http.MethodGet, "/api/v1/coverage", "", "", nil).Header().Get("ETag")
+
+	if first == "" || first == second {
+		t.Errorf("ETag = %q and %q for two dates of the same cells", first, second)
+	}
+}
+
+func TestCoverageKeepsTheValidatorWhileTheDateIsTheSame(t *testing.T) {
+	at := time.Date(2026, 12, 14, 21, 0, 0, 0, time.UTC)
+	h := newServer(t, func(c *Config) { c.Coverage = datedCoverage{at} })
+
+	first := do(h, http.MethodGet, "/api/v1/coverage", "", "", nil)
+	second := do(h, http.MethodGet, "/api/v1/coverage", "", "", map[string]string{"If-None-Match": first.Header().Get("ETag")})
+
+	if second.Code != http.StatusNotModified {
+		t.Errorf("status %d, want 304", second.Code)
 	}
 }

@@ -9,6 +9,7 @@ import (
 	"io"
 	"math"
 	"os"
+	"time"
 )
 
 // GraphWriter writes the graph file of a graph too big to be in memory, section by section: the size of every section
@@ -99,6 +100,10 @@ func CreateGraph(path string, nodes, edges uint32, box [4]int32) (*GraphWriter, 
 	w.long = open("long ways", math.MaxUint64, false) // the last section: how many is known at the end
 	return w, nil
 }
+
+// SetDataTime sets when the OSM data of the graph was extracted, before Close; the zero time, which a graph starts
+// with, is an unknown date.
+func (w *GraphWriter) SetDataTime(t time.Time) { w.head.dataTime = unixOrZero(t) }
 
 // Node adds the next node.
 func (w *GraphWriter) Node(n Node) error {

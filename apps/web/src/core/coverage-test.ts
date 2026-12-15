@@ -1,5 +1,5 @@
 import sample from '../../../server/contract/testdata/coverage.json' with { type: 'json' };
-import { isCovered, parseCoverage, veilPolygon, type CoverageCell } from './coverage.ts';
+import { isCovered, parseCoverage, parseDataTime, veilPolygon, type CoverageCell } from './coverage.ts';
 
 const cells: CoverageCell[] = [
   [6, 45.8, 6.1, 45.9],
@@ -154,5 +154,29 @@ describe('veilPolygon', () => {
 
   it('is the whole world when the first cell has no size', () => {
     expect(rectangles([[6, 45.8, 6, 45.8]])).toEqual(rectangles([]));
+  });
+});
+
+describe('parseDataTime', () => {
+  it('reads the sample answer of the server', () => {
+    expect(parseDataTime(sample)).toBe('2026-12-14T00:00:00Z');
+  });
+
+  it('says nothing of an answer that has no instant', () => {
+    expect(parseDataTime({ cells: [] })).toBeUndefined();
+  });
+
+  it.each([
+    ['null', null],
+    ['text', '2026-12-14T21:00:00Z'],
+    ['a number', { dataTime: 1_765_746_000 }],
+    ['a day with no time', { dataTime: '2026-12-14' }],
+    ['an instant with an offset', { dataTime: '2026-12-14T21:00:00+01:00' }],
+    ['an instant written the other way', { dataTime: '14/12/2026 21:00' }],
+    ['a month that does not exist', { dataTime: '2026-13-01T00:00:00Z' }],
+    ['a day that does not exist', { dataTime: '2026-02-30T00:00:00Z' }],
+    ['an hour that does not exist', { dataTime: '2026-12-14T25:00:00Z' }],
+  ])('refuses %s', (_, body) => {
+    expect(parseDataTime(body)).toBeUndefined();
   });
 });

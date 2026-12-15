@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 
 import { LEAD } from '../../components/index.ts';
 import { expectNamedControls } from '../../accessible-names.ts';
@@ -8,6 +8,19 @@ import { LegalNoticePage } from './legal-notice-page.tsx';
 import { PrivacyPolicyPage } from './privacy-policy-page.tsx';
 
 const languages: Language[] = ['en', 'fr'];
+
+function stubCoverage(body: unknown) {
+  const fetchMock = vi.fn(() => Promise.resolve(Response.json(body)));
+  vi.stubGlobal('fetch', fetchMock);
+  return fetchMock;
+}
+
+// The credits ask the API for the day of the data: no test reaches a network.
+beforeEach(() => stubCoverage({ cells: [] }));
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
+});
 
 describe.each(languages)('legal pages in %s', (language) => {
   it('credits OpenStreetMap and IGN, and links to the source code', () => {
@@ -22,6 +35,45 @@ describe.each(languages)('legal pages in %s', (language) => {
     }
     expect(screen.getByTestId('credits-page-source')).toHaveAttribute('href', LINKS.source);
     expect(screen.getByTestId('credits-page-agpl')).toBeInTheDocument();
+  });
+
+  it('tells the day of the OpenStreetMap data under the credit of OpenStreetMap once the API has said it', async () => {
+    vi.stubEnv('TZ', 'UTC');
+    stubCoverage({ cells: [], dataTime: '2026-12-14T21:21:00Z' });
+
+    render(<CreditsPage language={language} />);
+
+    const items = within(screen.getByTestId('credits-page')).getAllByRole('listitem');
+    await waitFor(() =>
+      expect(items[0].nextElementSibling).toHaveTextContent(
+        language === 'en' ? '14 December 2026' : '14 décembre 2026',
+      ),
+    );
+    expect(items[0]).toHaveTextContent('OpenStreetMap');
+  });
+
+  it('writes the day in the time zone of the user, not in UTC', async () => {
+    vi.stubEnv('TZ', 'Pacific/Auckland'); // UTC+13 in December: already the next day
+    stubCoverage({ cells: [], dataTime: '2026-12-14T21:21:00Z' });
+
+    render(<CreditsPage language={language} />);
+
+    const items = within(screen.getByTestId('credits-page')).getAllByRole('listitem');
+    await waitFor(() =>
+      expect(items[0].nextElementSibling).toHaveTextContent(
+        language === 'en' ? '15 December 2026' : '15 décembre 2026',
+      ),
+    );
+  });
+
+  it('says nothing of the day of the data when the API does not know it', async () => {
+    const fetchMock = stubCoverage({ cells: [] });
+
+    render(<CreditsPage language={language} />);
+
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+    await act(async () => {}); // the answer is read and the page has had its chance to change
+    expect(within(screen.getByTestId('credits-page')).getAllByRole('listitem')).toHaveLength(3);
   });
 
   it.each([

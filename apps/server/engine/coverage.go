@@ -3,6 +3,7 @@ package engine
 import (
 	"math"
 	"sort"
+	"time"
 )
 
 // CoverageCellsPerDegree is the grid of the coverage: cells of 0.1°. It is the one in contract.json, which the web
@@ -18,6 +19,27 @@ const CoverageCellsPerDegree = 10
 // refuse (ErrOffGraph, or ErrNoLoop when only small components lie within reach), never towards an area they
 // would serve that is left out.
 func (z *Zones) Coverage() [][4]float64 { return z.cov }
+
+// DataTime is the date of the map: that of the oldest zone, since the map is only as fresh as its stalest part. A
+// zone's date is when its OSM data was extracted; a graph built before the header held it falls back on the
+// modification time of its file, which is when it was built or copied, so it can only be later than the data. It is
+// the zero time when there is no zone.
+func (z *Zones) DataTime() time.Time {
+	var oldest time.Time
+	for _, zn := range z.zones {
+		t := zn.graph.dataTime
+		if t.IsZero() {
+			t = time.Unix(0, zn.graph.file.id.mtimeNs).UTC()
+		}
+		if oldest.IsZero() || t.Before(oldest) {
+			oldest = t
+		}
+	}
+	return oldest
+}
+
+// DataTime is that of the zones now served.
+func (r *Reloader) DataTime() time.Time { return r.cur.Load().DataTime() }
 
 // Coverage is that of the zones now served.
 func (r *Reloader) Coverage() [][4]float64 { return r.cur.Load().Coverage() }

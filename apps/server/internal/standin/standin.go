@@ -5,6 +5,7 @@ package standin
 import (
 	"math"
 	"path/filepath"
+	"time"
 
 	"github.com/lesloi/path-finder/apps/server/engine"
 	"github.com/lesloi/path-finder/apps/server/geo"
@@ -22,6 +23,10 @@ const (
 	// technicalFrom is the lattice column from which the tracks are technical: 1.2 km east of the start.
 	technicalFrom = side/2 + 8
 )
+
+// DataTime is the instant the stand-in's data claims to be from, the one of the sample answer of the coverage that the
+// web app's tests read too.
+var DataTime = time.Date(2026, 12, 14, 0, 0, 0, 0, time.UTC)
 
 // Files are what Write produced.
 type Files struct {
@@ -65,7 +70,7 @@ func Write(dir string) (Files, error) {
 		}
 	}
 	f := Files{Graph: filepath.Join(dir, engine.GraphFileName), Landmarks: map[engine.Mode]string{}}
-	if err := b.WriteGraph(f.Graph); err != nil {
+	if err := b.WriteGraphDated(f.Graph, DataTime); err != nil {
 		return Files{}, err
 	}
 	for _, mode := range []engine.Mode{engine.Foot, engine.Bike} {
