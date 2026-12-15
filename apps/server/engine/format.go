@@ -6,6 +6,7 @@ import (
 	"hash/crc64"
 	"math"
 	"os"
+	"time"
 	"unsafe"
 )
 
@@ -34,6 +35,10 @@ import (
 // longEdgeMeters, with the modes that may use them. The header holds the two parameters they were made with,
 // so that a change is refused, not served wrong.
 //
+// The header also holds when the OSM data was extracted (the oldest replication timestamp of the extracts), which the
+// credits page shows. It lies in what was padding, so a graph built before it reads as unknown (the server then uses
+// the date of the file) instead of being refused.
+//
 // A landmark row holds L distances from the landmarks, then L towards them when the metric includes climbing.
 // A distance is floor(cost / unit); 0xFFFF means unreachable or too far. A landmark file is built for one
 // travel mode and one metric: length only (altMetricUnit) or a surface preference's costs and climb
@@ -41,7 +46,7 @@ import (
 const (
 	graphMagic      = "PFGRAPH9"
 	altMagic        = "PFALT004"
-	graphHeaderSize = 64 // magic, counts, fingerprint, bounds, the sections' parameters, padding: the nodes start on a 16-byte boundary
+	graphHeaderSize = 64 // magic, counts, fingerprint, bounds, the sections' parameters, the date of the data (offset 56, Unix seconds, 0 when unknown), padding: the nodes start on a 16-byte boundary
 	altHeaderSize   = 48
 	altUnitMeters   = 16
 	altUnreachable  = 0xFFFF
@@ -132,6 +137,9 @@ type graphHead struct {
 	longMeters float32
 	// longEdges is how many ways the list of long ones holds.
 	longEdges uint32
+	// dataTime is when the OSM data was extracted, in Unix seconds, or 0 when the extract did not say. It sits in
+	// what was padding, so a graph built before it existed reads as unknown, not as refused.
+	dataTime int64
 }
 
 type altHead struct {
@@ -158,6 +166,7 @@ func (h graphHead) encode() []byte {
 	le.PutUint32(b[40:], h.smallLimit)
 	le.PutUint32(b[44:], math.Float32bits(h.longMeters))
 	le.PutUint32(b[48:], h.longEdges)
+	le.PutUint64(b[56:], uint64(h.dataTime))
 	return b
 }
 
@@ -176,7 +185,24 @@ func readGraphHead(data []byte) (h graphHead, ok bool) {
 	h.minLat, h.minLon = int32(le.Uint32(data[24:])), int32(le.Uint32(data[28:]))
 	h.maxLat, h.maxLon = int32(le.Uint32(data[32:])), int32(le.Uint32(data[36:]))
 	h.smallLimit, h.longMeters, h.longEdges = le.Uint32(data[40:]), math.Float32frombits(le.Uint32(data[44:])), le.Uint32(data[48:])
+	h.dataTime = int64(le.Uint64(data[56:]))
 	return h, true
+}
+
+// unixOrZero is the Unix seconds of t, or 0 for the zero time, which a header reads back as an unknown date.
+func unixOrZero(t time.Time) int64 {
+	if t.IsZero() {
+		return 0
+	}
+	return t.Unix()
+}
+
+// timeOrZero is the opposite: 0 is an unknown date, the zero time.
+func timeOrZero(unix int64) time.Time {
+	if unix == 0 {
+		return time.Time{}
+	}
+	return time.Unix(unix, 0).UTC()
 }
 
 func (h altHead) encode() []byte {
@@ -248,15 +274,20 @@ func writeFile(path string, fill func(w *bufio.Writer) error) (err error) {
 	return f.Sync()
 }
 
-// writeGraph writes a graph in the format above.
+// writeGraph writes a graph in the format above, of data of an unknown date.
 func writeGraph(path string, nodes []node, off []uint32, edges []edge) error {
+	return writeGraphDated(path, nodes, off, edges, time.Time{})
+}
+
+// writeGraphDated is writeGraph for data extracted at dataTime; the zero time is an unknown date.
+func writeGraphDated(path string, nodes []node, off []uint32, edges []edge, dataTime time.Time) error {
 	return writeFile(path, func(w *bufio.Writer) error {
 		sp := computeSpatial(nodes)
 		small := smallBitmaps(len(nodes), off, edges, smallComponentNodes)
 		modes := nodeModeBitmaps(len(nodes), off, edges)
 		long := longEdgeList(off, edges, len(nodes))
 		head := graphHead{nodes: uint32(len(nodes)), edges: uint32(len(edges)), fingerprint: fingerprint(nodes, off, edges, small, modes),
-			bounds: sp.bounds, smallLimit: smallComponentNodes, longMeters: longEdgeMeters, longEdges: uint32(len(long))}
+			bounds: sp.bounds, smallLimit: smallComponentNodes, longMeters: longEdgeMeters, longEdges: uint32(len(long)), dataTime: unixOrZero(dataTime)}
 		if _, err := w.Write(head.encode()); err != nil {
 			return err
 		}

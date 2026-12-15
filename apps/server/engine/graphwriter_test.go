@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"slices"
 	"testing"
+	"time"
 )
 
 // graphFixture is five nodes whose cells differ and a few edges, one of them a long way, so that no section is empty
@@ -273,5 +274,64 @@ func TestCellsAreThoseOfTheSpatialIndex(t *testing.T) {
 		if !slices.Contains(sp.nodes[sp.start[c]:sp.start[c+1]], uint32(i)) {
 			t.Errorf("node %d is not in cell %d of the index", i, c)
 		}
+	}
+}
+
+func TestGraphWriterStoresTheDateOfTheData(t *testing.T) {
+	// Arrange
+	nodes, off, edges := graphFixture(t)
+	path := filepath.Join(t.TempDir(), GraphFileName)
+	w, err := CreateGraph(path, uint32(len(nodes)), uint32(len(edges)), [4]int32{450_000_000, 60_000_000, 450_130_000, 60_210_000})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer w.Abort()
+	if err := writeSections(w, nodes, off, edges); err != nil {
+		t.Fatal(err)
+	}
+	stamp := time.Date(2026, 12, 14, 21, 21, 0, 0, time.UTC)
+
+	// Act
+	w.SetDataTime(stamp)
+	if err := w.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	// Assert
+	g, err := openGraph(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer g.file.unmap()
+	if !g.dataTime.Equal(stamp) {
+		t.Errorf("dataTime = %v, want %v", g.dataTime, stamp)
+	}
+}
+
+func TestWriteGraphDatedStoresTheDateAndWriteGraphLeavesItUnknown(t *testing.T) {
+	nodes, off, edges := graphFixture(t)
+	stamp := time.Date(2026, 12, 14, 21, 21, 0, 0, time.UTC)
+	for name, want := range map[string]time.Time{"dated": stamp, "undated": {}} {
+		t.Run(name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), GraphFileName)
+			var err error
+			if want.IsZero() {
+				err = writeGraph(path, nodes, off, edges)
+			} else {
+				err = writeGraphDated(path, nodes, off, edges, want)
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			g, err := openGraph(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer g.file.unmap()
+			if !g.dataTime.Equal(want) {
+				t.Errorf("dataTime = %v, want %v", g.dataTime, want)
+			}
+		})
 	}
 }

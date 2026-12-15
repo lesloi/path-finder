@@ -32,6 +32,8 @@ type RouteSetGenerator interface {
 // CoverageSource lists the cells of the grid of contract.json where the server can route.
 type CoverageSource interface {
 	Coverage() [][4]float64
+	// DataTime is when the OSM data was extracted; the zero time when it is not known.
+	DataTime() time.Time
 }
 
 // Config is what New needs; the zero value of an optional field is its default.
@@ -242,7 +244,7 @@ func (a *app) routeSets(w http.ResponseWriter, r *http.Request) {
 func (a *app) coverage(w http.ResponseWriter, r *http.Request) {
 	// The data changes with a reload: ask again, and the ETag makes that a cheap 304.
 	w.Header().Set("Cache-Control", "no-cache")
-	a.coverageCache.get(a.cfg.Coverage.Coverage()).serve(w, r)
+	a.coverageCache.get(a.cfg.Coverage.Coverage(), a.cfg.Coverage.DataTime()).serve(w, r)
 }
 
 // readBuildID returns the ID written by each web app build, or none when the web app is not built.

@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/lesloi/path-finder/apps/server/elevation"
 	"github.com/lesloi/path-finder/apps/server/engine"
@@ -73,6 +74,13 @@ func writePBF(t *testing.T, path string, nodes []pbfNode, ways []pbfWay) {
 // writeTaggedPBF is writePBF with tags on some of the nodes, by id.
 func writeTaggedPBF(t *testing.T, path string, nodes []pbfNode, nodeTags map[int64][][2]string, ways []pbfWay) {
 	t.Helper()
+	writeStampedPBF(t, path, 0, nodes, nodeTags, ways)
+}
+
+// writeStampedPBF is writeTaggedPBF with the replication timestamp of an extract in its header, in Unix seconds;
+// 0 writes none, as an extract that does not say when it was made.
+func writeStampedPBF(t *testing.T, path string, stamp int64, nodes []pbfNode, nodeTags map[int64][][2]string, ways []pbfWay) {
+	t.Helper()
 	strs := [][]byte{nil} // index 0 is the empty string
 	index := map[string]uint64{}
 	str := func(s string) uint64 {
@@ -127,6 +135,9 @@ func writeTaggedPBF(t *testing.T, path string, nodes []pbfNode, nodeTags map[int
 	block := append(bytesField(1, table), bytesField(2, group)...)
 
 	header := bytesField(4, []byte("OsmSchema-V0.6"))
+	if stamp != 0 {
+		header = append(header, varintField(32, uint64(stamp))...) // osmosis_replication_timestamp
+	}
 	var file bytes.Buffer
 	file.Write(blob("OSMHeader", header))
 	file.Write(blob("OSMData", block))
@@ -338,5 +349,88 @@ func TestBuildFailsWhenNoWayHasElevation(t *testing.T) {
 	}
 	if _, statErr := os.Stat(out); statErr == nil {
 		t.Error("a graph with no edge was written")
+	}
+}
+
+func TestExtractTimeIsTheOldestTimestampOfTheExtracts(t *testing.T) {
+	// Arrange
+	dir := t.TempDir()
+	old, recent := time.Date(2026, 12, 1, 21, 0, 0, 0, time.UTC), time.Date(2026, 12, 14, 21, 0, 0, 0, time.UTC)
+	a, b := filepath.Join(dir, "a.osm.pbf"), filepath.Join(dir, "b.osm.pbf")
+	writeStampedPBF(t, a, recent.Unix(), []pbfNode{{1, 45, 6}}, nil, nil)
+	writeStampedPBF(t, b, old.Unix(), []pbfNode{{2, 45, 6}}, nil, nil)
+
+	// Act
+	got, err := ExtractTime([]string{a, b})
+
+	// Assert
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !got.Equal(old) {
+		t.Errorf("ExtractTime = %v, want %v", got, old)
+	}
+}
+
+func TestExtractTimeIsUnknownWhenAnExtractHasNone(t *testing.T) {
+	dir := t.TempDir()
+	dated, undated := filepath.Join(dir, "dated.osm.pbf"), filepath.Join(dir, "undated.osm.pbf")
+	writeStampedPBF(t, dated, time.Date(2026, 12, 14, 21, 0, 0, 0, time.UTC).Unix(), []pbfNode{{1, 45, 6}}, nil, nil)
+	writePBF(t, undated, []pbfNode{{2, 45, 6}}, nil)
+
+	got, err := ExtractTime([]string{dated, undated})
+
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !got.IsZero() {
+		t.Errorf("ExtractTime = %v, want unknown", got)
+	}
+}
+
+func TestExtractTimeFailsOnAMissingFile(t *testing.T) {
+	if _, err := ExtractTime([]string{filepath.Join(t.TempDir(), "missing.osm.pbf")}); err == nil {
+		t.Error("no error for a missing extract")
+	}
+}
+
+func TestBuildStoresTheDateOfTheExtractInTheGraph(t *testing.T) {
+	const lat, lon = 45.9, 6.1
+	stamp := time.Date(2026, 12, 14, 21, 21, 0, 0, time.UTC)
+	path := [][2]string{{"highway", "path"}}
+	var nodes []pbfNode
+	for i := int64(1); i <= 5; i++ {
+		nodes = append(nodes, pbfNode{i, lat + float64(i-3)*0.002, lon})
+	}
+	for name, split := range map[string]bool{"on disk, from one extract": false, "in memory, from two extracts": true} {
+		t.Run(name, func(t *testing.T) {
+			// Arrange
+			dir := t.TempDir()
+			writeHills(t, dir, lat, lon)
+			var pbfs []string
+			if split {
+				pbfs = []string{filepath.Join(dir, "a.pbf"), filepath.Join(dir, "b.pbf")}
+				writeStampedPBF(t, pbfs[0], stamp.Unix(), nodes[:3], nil, []pbfWay{{id: 10, refs: []int64{1, 2, 3, 4, 5}, tags: path}})
+				writeStampedPBF(t, pbfs[1], stamp.Add(time.Hour).Unix(), nodes[3:], nil, nil)
+			} else {
+				pbfs = []string{filepath.Join(dir, "a.pbf")}
+				writeStampedPBF(t, pbfs[0], stamp.Unix(), nodes, nil, []pbfWay{{id: 10, refs: []int64{1, 2, 3, 4, 5}, tags: path}})
+			}
+			graph := filepath.Join(dir, engine.GraphFileName)
+
+			// Act
+			if err := BuildGraph(pbfs, dir, elevation.Lambert93Grid, graph, Options{}, &bytes.Buffer{}); err != nil {
+				t.Fatal(err)
+			}
+
+			// Assert
+			served, err := engine.NewReloader(dir, engine.EngineKey{Mode: engine.Foot, Profile: "any"})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := served.DataTime(); !got.Equal(stamp) {
+				t.Errorf("DataTime = %v, want %v, the oldest of the extracts", got, stamp)
+			}
+		})
 	}
 }

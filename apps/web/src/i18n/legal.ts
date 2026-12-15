@@ -21,6 +21,17 @@ export function privacyUpdatedLine(language: Language): string {
   return legalText[language].privacyUpdated(day);
 }
 
+/**
+ * The line of the credits that tells how fresh the map data is: the extraction of its OpenStreetMap data, or the date
+ * of the graph file when the extract did not say. The day is that of the user's own time zone, written
+ * as the language does: the instant is only converted on the device.
+ */
+export function dataDateLine(language: Language, instant: string): string {
+  const locale = language === 'en' ? 'en-GB' : language;
+  const written = new Intl.DateTimeFormat(locale, { dateStyle: 'long' }).format(new Date(instant));
+  return legalText[language].dataDate(written);
+}
+
 /** The legal pages: the credits, the privacy policy, and the legal notice. */
 export const legalText = {
   en: {
@@ -157,6 +168,7 @@ export const legalText = {
       },
     ],
     privacyUpdated: (date: string) => `Last updated: ${date}.`,
+    dataDate: (date: string) => `OpenStreetMap data extracted on ${date}.`,
     legalNotice: [
       {
         id: 'publisher',
@@ -321,6 +333,7 @@ export const legalText = {
       },
     ],
     privacyUpdated: (date: string) => `Dernière mise à jour : ${date}.`,
+    dataDate: (date: string) => `Données OpenStreetMap extraites le ${date}.`,
     legalNotice: [
       {
         id: 'publisher',

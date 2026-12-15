@@ -374,7 +374,7 @@ func TestLandmarksStayALowerBoundWhenTheSearchClimbsLessThanTheyDo(t *testing.T)
 }
 
 func TestHeadersRoundTripAndRefuseAnotherVersion(t *testing.T) {
-	graph := graphHead{nodes: 7, edges: 11, fingerprint: 0xDEADBEEFCAFE, bounds: bounds{minLat: -5, minLon: 6, maxLat: 7, maxLon: -8}, smallLimit: 1_000, longMeters: 500, longEdges: 3}
+	graph := graphHead{nodes: 7, edges: 11, fingerprint: 0xDEADBEEFCAFE, bounds: bounds{minLat: -5, minLon: 6, maxLat: 7, maxLon: -8}, smallLimit: 1_000, longMeters: 500, longEdges: 3, dataTime: 1_700_000_000}
 	if got, ok := readGraphHead(graph.encode()); !ok || got != graph {
 		t.Errorf("graph header: got %+v, %v, want %+v", got, ok, graph)
 	}

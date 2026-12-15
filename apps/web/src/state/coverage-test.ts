@@ -1,6 +1,6 @@
 import { renderHook, waitFor } from '@testing-library/react';
 
-import { requestCoverage, useCoverage } from './coverage.ts';
+import { requestCoverage, requestDataTime, useCoverage, useDataTime } from './coverage.ts';
 
 const cells = [[6, 45.8, 6.1, 45.9]];
 
@@ -66,5 +66,59 @@ describe('useCoverage', () => {
 
     await Promise.resolve();
     expect(result.current).toBeUndefined();
+  });
+});
+
+describe('requestDataTime', () => {
+  it('has the instant the data was extracted, from the same answer', async () => {
+    const fetchMock = answer(Response.json({ cells, dataTime: '2026-12-14T21:21:00Z' }));
+
+    expect(await requestDataTime()).toBe('2026-12-14T21:21:00Z');
+
+    expect(fetchMock).toHaveBeenCalledWith('/api/v1/coverage', expect.anything());
+  });
+
+  it('says nothing when the API does not know the day, or cannot be reached', async () => {
+    answer(Response.json({ cells }));
+    expect(await requestDataTime()).toBeUndefined();
+    answer(new Response('', { status: 502 }));
+    expect(await requestDataTime()).toBeUndefined();
+    vi.stubGlobal('fetch', () => Promise.reject(new Error('offline')));
+    expect(await requestDataTime()).toBeUndefined();
+  });
+});
+
+describe('useDataTime', () => {
+  it('has the instant once the API has answered', async () => {
+    answer(Response.json({ cells, dataTime: '2026-12-14T21:21:00Z' }));
+
+    const { result } = renderHook(() => useDataTime());
+
+    expect(result.current).toBeUndefined();
+    await waitFor(() => expect(result.current).toBe('2026-12-14T21:21:00Z'));
+  });
+});
+
+describe('the answer of the API', () => {
+  it('is asked once for the cells and the instant, whoever asks first', async () => {
+    const fetchMock = answer(Response.json({ cells, dataTime: '2026-12-14T21:21:00Z' }));
+
+    const [found, instant] = await Promise.all([requestCoverage(), requestDataTime()]);
+
+    expect(found).toEqual(cells);
+    expect(instant).toBe('2026-12-14T21:21:00Z');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(await requestDataTime()).toBe('2026-12-14T21:21:00Z');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('is asked again after an answer that could not be had', async () => {
+    vi.stubGlobal('fetch', () => Promise.reject(new Error('offline')));
+    expect(await requestDataTime()).toBeUndefined();
+    const fetchMock = answer(Response.json({ cells, dataTime: '2026-12-14T21:21:00Z' }));
+
+    expect(await requestDataTime()).toBe('2026-12-14T21:21:00Z');
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 });

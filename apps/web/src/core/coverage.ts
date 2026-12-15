@@ -16,6 +16,24 @@ export function parseCoverage(body: unknown): CoverageCell[] | undefined {
   return valid ? (cells as CoverageCell[]) : undefined;
 }
 
+/**
+ * The instant of the map in an answer of `GET /api/v1/coverage` (RFC 3339 in UTC, `2026-12-14T21:21:00Z`): when its
+ * OpenStreetMap data was extracted, or the date of the graph file when the extract did not say. None when the answer
+ * does not say or says something that is not an instant.
+ */
+export function parseDataTime(body: unknown): string | undefined {
+  if (typeof body !== 'object' || body === null || !('dataTime' in body) || typeof body.dataTime !== 'string') {
+    return undefined;
+  }
+  const instant = body.dataTime;
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/.test(instant)) return undefined;
+  const parsed = new Date(instant);
+  // Date rolls an impossible day over to the next month, so an instant that comes back changed was not one.
+  return !Number.isNaN(parsed.getTime()) && parsed.toISOString() === instant.replace('Z', '.000Z')
+    ? instant
+    : undefined;
+}
+
 /** Whether a place is inside one of the cells. A cell holds its west and south edges, not the others. */
 export function isCovered(cells: CoverageCell[], [lon, lat]: Position): boolean {
   return cells.some(([west, south, east, north]) => lon >= west && lon < east && lat >= south && lat < north);

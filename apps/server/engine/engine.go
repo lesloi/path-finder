@@ -13,6 +13,7 @@ import (
 	"runtime"
 	"sort"
 	"sync"
+	"time"
 
 	"github.com/lesloi/path-finder/apps/server/geo"
 	"sync/atomic"
@@ -55,10 +56,12 @@ type graph struct {
 	n, e int
 	// fingerprint is the one in the file header: the landmarks built for this graph hold the same.
 	fingerprint uint64
-	nodes       []node
-	off         []uint32
-	edges       []edge
-	sp          *spatial
+	// dataTime is when the OSM data was extracted; the zero time when the file does not say.
+	dataTime time.Time
+	nodes    []node
+	off      []uint32
+	edges    []edge
+	sp       *spatial
 	// small holds, per travel mode, the nodes of components too small to hold a loop (control points keep off them);
 	// nodeModes which nodes have an edge of each mode; and long the ways too long for a scan of the nodes around an
 	// area to find, with the modes that may use them. The build found all three, so that no search reads the whole
@@ -228,7 +231,7 @@ func openGraph(path string) (_ *graph, err error) {
 		return nil, fmt.Errorf("%s was built with other parameters (small components under %d nodes, long ways over %g m, where this server reads %d and %d): build it again with build-graph",
 			path, head.smallLimit, head.longMeters, smallComponentNodes, longEdgeMeters)
 	}
-	g := &graph{n: n, e: e, fingerprint: head.fingerprint, file: m}
+	g := &graph{n: n, e: e, fingerprint: head.fingerprint, dataTime: timeOrZero(head.dataTime), file: m}
 	if g.nodes, err = view[node](data, nodesAt, n); err != nil {
 		return nil, fmt.Errorf("%s: nodes: %w", path, err)
 	}

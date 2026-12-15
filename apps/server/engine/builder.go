@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"math"
 	"os"
+	"time"
 )
 
 // Node and Edge are the records of a graph file: a position with its elevation, and a way from
@@ -22,7 +23,12 @@ const (
 
 // WriteGraph writes a graph in CSR form to path: node i has the edges off[i] to off[i+1] of edges.
 func WriteGraph(path string, nodes []Node, off []uint32, edges []Edge) error {
-	return writeAtomic(path, func(tmp string) error { return writeGraph(tmp, nodes, off, edges) })
+	return WriteGraphDated(path, nodes, off, edges, time.Time{})
+}
+
+// WriteGraphDated is WriteGraph for data extracted at dataTime, which the server shows; the zero time is an unknown date.
+func WriteGraphDated(path string, nodes []Node, off []uint32, edges []Edge, dataTime time.Time) error {
+	return writeAtomic(path, func(tmp string) error { return writeGraphDated(tmp, nodes, off, edges, dataTime) })
 }
 
 // Cells gives the cell of the spatial index that holds a point, for a graph whose nodes lie in the box b (least
@@ -97,7 +103,10 @@ func (b *Builder) distance(from, to int) float32 {
 }
 
 // WriteGraph writes the graph to path.
-func (b *Builder) WriteGraph(path string) error {
+func (b *Builder) WriteGraph(path string) error { return b.WriteGraphDated(path, time.Time{}) }
+
+// WriteGraphDated writes the graph to path, as made of data extracted at dataTime.
+func (b *Builder) WriteGraphDated(path string, dataTime time.Time) error {
 	off := make([]uint32, len(b.nodes)+1)
 	var all []edge
 	for i, es := range b.edges {
@@ -105,7 +114,7 @@ func (b *Builder) WriteGraph(path string) error {
 		all = append(all, es...)
 	}
 	off[len(b.nodes)] = uint32(len(all))
-	return WriteGraph(path, b.nodes, off, all)
+	return WriteGraphDated(path, b.nodes, off, all, dataTime)
 }
 
 // LandmarkRequest says which landmarks to build: the unit metric of a travel mode, which every surface preference of
