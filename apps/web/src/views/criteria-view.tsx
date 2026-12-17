@@ -3,11 +3,8 @@ import {
   ChevronLeft,
   ChevronRight,
   CircleCheck,
-  Crosshair,
-  Flag,
   MapPinCheck,
   MapPinPlus,
-  X,
   Navigation2,
   Scan,
   Settings,
@@ -33,14 +30,15 @@ import {
 } from '../contract/index.ts';
 import { useCoverage, useSettings } from '../state/index.ts';
 import { CriteriaBar } from './criteria-bar.tsx';
-import { CriteriaForm, criteriaChanged, criteriaRequest, useCriteriaDraft } from './criteria-form.tsx';
+import { criteriaChanged, criteriaRequest, useCriteriaDraft } from './criteria-form.tsx';
 import { GpxImportButton } from './gpx-import-button.tsx';
 import { RouteDock } from './route-dock.tsx';
 import { RouteErrorToast } from './route-error-toast.tsx';
 import { AvoidedAreaList } from './avoided-area-list.tsx';
 import { WaypointList } from './waypoint-list.tsx';
 import { SearchingPanel } from './searching-panel.tsx';
-import { LocateIcon, StartPointField } from './start-point-field.tsx';
+import { LocateIcon } from './start-point-field.tsx';
+import { CriteriaFields } from './criteria-fields.tsx';
 import { useRouteBrowser } from './use-route-browser.ts';
 import { RouteSetView } from './route-set-view.tsx';
 import {
@@ -71,7 +69,6 @@ import {
   type MapView,
   BottomSheet,
   FLOATING_BUTTON,
-  ICON_BUTTON,
   LayersControl,
   LIST_FRAME,
   LIST_FRAME_FOLDED,
@@ -1077,176 +1074,6 @@ export function CriteriaView({ language, pageOpen = false }: { language: Languag
           <br />
           {toast.problem === 'unreadable' ? t.coordinatesHint : desktop ? t.pickHintDesktop : t.pickHint}
         </Toast>
-      )}
-    </>
-  );
-}
-
-// The start point and the criteria, in the left column of a desktop or in the layer of a phone.
-function CriteriaFields({
-  start,
-  place,
-  desktop,
-  criteriaShown,
-  startUncovered,
-  language,
-  picking,
-  end,
-  endPlace,
-  endOpen,
-  onEndOpen,
-  finishing,
-  onFinishToggle,
-  onEndClear,
-  onEndTyped,
-  onEndPlace,
-  waypoints,
-  avoidedAreas,
-  draft,
-  searched,
-  waypointList,
-  avoidedList,
-  onStartChange,
-  onPlaceChange,
-  mapCenter,
-  onUnreadable,
-  onPick,
-  locating,
-  onLocate,
-  onSubmit,
-}: {
-  start?: Position | undefined;
-  place?: string | undefined;
-  desktop: boolean;
-  criteriaShown: boolean;
-  startUncovered: boolean;
-  language: Language;
-  picking: boolean;
-  end: Position | undefined;
-  endPlace: string | undefined;
-  endOpen: boolean;
-  onEndOpen: () => void;
-  finishing: boolean;
-  onFinishToggle: () => void;
-  onEndClear: () => void;
-  onEndTyped: (end: Position) => void;
-  onEndPlace: (end: Position, place: string) => void;
-  waypoints: Position[];
-  avoidedAreas: AvoidedArea[];
-  draft: ReturnType<typeof useCriteriaDraft>;
-  searched: boolean;
-  waypointList: ReactNode;
-  avoidedList: ReactNode;
-  onStartChange: (start: Position) => void;
-  onPlaceChange: (start: Position, place: string) => void;
-  mapCenter: () => Position | undefined;
-  onUnreadable: () => void;
-  onPick: () => void;
-  locating: boolean;
-  onLocate: () => void;
-  onSubmit: (request: RouteSetRequest) => void;
-}) {
-  const t = criteriaText[language];
-  return (
-    <>
-      <StartPointField
-        start={start}
-        place={place}
-        desktop={desktop}
-        language={language}
-        picking={picking}
-        mapCenter={mapCenter}
-        onStartChange={onStartChange}
-        onPlaceChange={onPlaceChange}
-        onUnreadable={onUnreadable}
-      >
-        <button
-          type="button"
-          data-testid="criteria-start-pick"
-          className={`${ICON_BUTTON} aria-pressed:text-accent`}
-          {...tip(t.chooseOnMap, 'bottom-end')}
-          aria-pressed={picking}
-          onClick={onPick}
-        >
-          <Crosshair size={20} aria-hidden />
-        </button>
-        <button
-          type="button"
-          className={ICON_BUTTON}
-          data-testid="criteria-start-locate"
-          {...tip(locating ? t.locating : t.myLocation, 'bottom-end')}
-          aria-busy={locating}
-          onClick={onLocate}
-        >
-          <LocateIcon locating={locating} />
-        </button>
-      </StartPointField>
-      {criteriaShown && start && !end && !endOpen && (
-        <button
-          type="button"
-          data-testid="criteria-end-add"
-          className="-mt-1 flex items-center gap-2 self-start rounded-md py-1 text-sm font-semibold text-ink-2 hover:text-ink"
-          onClick={onEndOpen}
-        >
-          <Flag size={16} aria-hidden />
-          {t.addEnd}
-        </button>
-      )}
-      {criteriaShown && start && (end || endOpen) && (
-        <StartPointField
-          kind="end"
-          autoFocus={!end}
-          start={end}
-          place={endPlace}
-          desktop={desktop}
-          language={language}
-          picking={finishing}
-          mapCenter={mapCenter}
-          onStartChange={onEndTyped}
-          onPlaceChange={onEndPlace}
-          onUnreadable={onUnreadable}
-        >
-          <button
-            type="button"
-            data-testid="criteria-end-pick"
-            className={`${ICON_BUTTON} aria-pressed:text-accent`}
-            {...tip(t.chooseEnd, 'bottom-end')}
-            aria-pressed={finishing}
-            onClick={onFinishToggle}
-          >
-            <Crosshair size={20} aria-hidden />
-          </button>
-          {(end || endOpen) && (
-            <button
-              type="button"
-              data-testid="criteria-end-clear"
-              className={ICON_BUTTON}
-              {...tip(t.clearEnd, 'bottom-end')}
-              onClick={onEndClear}
-            >
-              <X size={20} aria-hidden />
-            </button>
-          )}
-        </StartPointField>
-      )}
-      {criteriaShown ? (
-        <CriteriaForm
-          language={language}
-          start={start}
-          end={end}
-          startUncovered={startUncovered}
-          waypoints={waypoints}
-          avoidedAreas={avoidedAreas}
-          draft={draft}
-          searched={searched}
-          waypointList={waypointList}
-          avoidedList={avoidedList}
-          onSubmit={onSubmit}
-        />
-      ) : (
-        <p data-testid="criteria-long-press" className="text-sm text-ink-2">
-          {t.longPress}
-        </p>
       )}
     </>
   );
