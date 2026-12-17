@@ -25,8 +25,11 @@
 - **Routes on a map**, with elevation profile and estimated duration from your pace
   (from IGN BD ALTI elevation stored in the server's graph)
 - **GPX export** for your watch (Garmin, Coros, Polar…)
-- **France only**: the map tiles (IGN Plan) and the elevation (BD ALTI) are French national data, and
-  routes are generated only in the zones the server's graph was built for
+- **GPX import** to see your own track on the map, with its distance, elevation profile and
+  estimated duration; the file is read in your browser and goes nowhere
+- **France only**: the map tiles (Plan IGN, aerial photos) and the elevation (BD ALTI) are
+  French national data, and routes are generated only in the zones the server's graph was
+  built for
 - **Supported languages**: English and French
 - **Running and hiking** first (road and trail), cycling/MTB later
 
@@ -70,7 +73,7 @@ See [CONTRIBUTING.md](./CONTRIBUTING.md).
 
 - Routing data © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors,
   under the ODbL
-- Map tiles (Plan IGN), elevation (BD ALTI) and address search (Base Adresse Nationale,
+- Map tiles (Plan IGN, aerial photos), elevation (BD ALTI) and address search (Base Adresse Nationale,
   BD TOPO) from [IGN](https://www.ign.fr), under the Licence Ouverte
 
 ## License

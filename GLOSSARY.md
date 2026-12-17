@@ -1,7 +1,7 @@
 # Path finder
 
-Generates running and hiking loops from a start point and a few criteria, so the user can
-pick one and export it to a GPS watch.
+Generates running and hiking routes, loops or to an end point, from a start point and a few
+criteria, so the user can pick one and export it to a GPS watch.
 
 ## Language
 
@@ -13,9 +13,9 @@ location or by picking a spot on the map.
 _Avoid_: Origin, departure
 
 **Criteria**:
-Everything the user sets to ask for routes: start point, a target distance or a
-target duration, an optional target elevation gain, a surface preference,
-up to five optional waypoints, up to three optional avoided areas, and whether technical stretches are
+Everything the user sets to ask for routes: start point, an optional end point, a target
+distance or a target duration, an optional target elevation gain, a surface preference, up to
+five optional waypoints, up to three optional avoided areas, and whether technical stretches are
 allowed (set in the settings, not in the form).
 _Avoid_: Filters, query, search parameters
 
@@ -111,7 +111,8 @@ _Avoid_: Kilomètre-effort, adjusted distance
 ### Results
 
 **Route**:
-One generated loop, with its geometry, distance, elevation gain, surface breakdown, and estimated duration.
+One generated loop or point-to-point route, with its geometry, distance, elevation gain, surface breakdown,
+and estimated duration. An **imported track** is shown like one.
 _Avoid_: Trace, track, itinerary, path
 
 **Route name**:
@@ -144,7 +145,7 @@ It never repeats laps.
 _Avoid_: One-way, parcours, traversée
 
 **Route set**:
-The three to five routes generated for one set of criteria: matches first, then
+The routes generated for one set of criteria, up to eight: matches first, then
 suggestions. A route runs its loop once or, when the engine repeats it, several times; each says
 its lap count. Routes are never saved, so a route set is gone when the user asks again or
 leaves the app.
@@ -163,17 +164,23 @@ short, routes that meet the distance or duration but not the elevation gain. Whe
 shown meets the elevation gain, the route set reports the gain of the closest one.
 _Avoid_: Alternative, fallback
 
+**Imported track**:
+The track of a GPX file the user opens, read on the device and never sent. It has a distance, an estimated
+duration and, when every point has a height, an elevation gain, but no surfaces or technical stretches.
+_Avoid_: Imported route
+
 **GPX export**:
 A GPX file for one route, sent to the device share sheet when the browser supports it,
 otherwise downloaded, so the user can open it in their watch vendor's app.
 _Avoid_: Sync, upload
 
 **Settings**:
-The user's preferences kept on the device: pace, language (English or French,
-the browser's until the user picks one), the unit of the pace (minutes per km until the user picks km/h), the last criteria (surface preference,
-elevation gain, whether the length is a distance or a duration, and that distance and duration),
-whether the engine may run a loop several times, whether routes may take technical stretches, and which POI categories
-the map shows. Lost if the user clears the site's data.
+The user's preferences kept on the device: pace, language (English or French, the browser's until the user picks
+one), the unit of the pace (minutes per km until the user picks km/h), the theme (the system's until the user
+picks light or dark), the basemap (minimal until the user picks Plan IGN or aerial photos), the last criteria
+(surface preference, elevation gain, whether the length is a distance or a duration, and that distance and
+duration), whether the engine may run a loop several times, whether routes may take technical stretches, and
+which POI categories the map shows. Lost if the user clears the site's data.
 _Avoid_: Profile, account
 
 ### On the map

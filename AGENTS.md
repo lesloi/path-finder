@@ -5,7 +5,7 @@ and an elevation gain. Vocabulary: [GLOSSARY.md](./GLOSSARY.md).
 
 ## Architecture
 
-- `apps/web`: Vite + React PWA, MapLibre with Plan IGN tiles.
+- `apps/web`: Vite + React PWA, MapLibre with IGN tiles (Plan IGN, aerial photos).
 - `apps/server`: one stateless Go binary (chi). It generates routes and loops in process on a graph
   built ahead of serving, and it serves the built web app on the same origin.
 - The graph is built from OSM PBF files and BD ALTI by the binary's own `build-graph` and `build-alt`
@@ -18,7 +18,7 @@ By default:
 
 - `apps/server/engine` stays plain Go (no `net/http` or chi imports), so it is tested without a server.
 - A search watches its `context.Context`: a client that leaves, or a timeout, stops the work.
-- The number of concurrent searches is capped (chi `Throttle`, one cap for loops, one for routes);
+- The number of concurrent searches is capped (chi `Throttle`, `LOOP_LIMIT`);
   beyond it the answer is `429`, never a queue.
 - There is no activity: the user sets a length, a surface preference and an elevation gain, and the pace is the
   only trace of who they are. Cycling will be a travel mode (#131), not an activity.
