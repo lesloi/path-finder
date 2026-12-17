@@ -240,7 +240,17 @@ export function CriteriaView({ language, pageOpen = false }: { language: Languag
   const selected = desktop ? browser.selected : (browser.selected ?? 0);
   const dockRoute = desktop ? atPace?.routes[selected ?? -1] : undefined;
   const dockShown = Boolean(dockRoute);
-  const current = criteriaRequest(draft[0], { pace, start, end, waypoints, avoidedAreas, repeats, technical });
+  // Built even without a start point, for the summary of the criteria; only a request with one can be searched.
+  const summarised = criteriaRequest(draft[0], {
+    pace,
+    start: start ?? NO_START,
+    end,
+    waypoints,
+    avoidedAreas,
+    repeats,
+    technical,
+  })!;
+  const current = start && summarised;
   // Every search keeps the criteria it was made with, whichever button asked for it.
   const search = (request: RouteSetRequest) => {
     setCleared(false);
@@ -785,18 +795,7 @@ export function CriteriaView({ language, pageOpen = false }: { language: Languag
         <>
           <CriteriaBar
             language={language}
-            summary={criteriaSummary(
-              criteriaRequest(draft[0], {
-                pace,
-                start: start ?? NO_START,
-                end,
-                waypoints,
-                avoidedAreas,
-                repeats,
-                technical,
-              })!,
-              language,
-            )}
+            summary={criteriaSummary(summarised, language)}
             start={start && (place ?? formatPosition(start, language))}
             onClick={() => setLayerOpen(true)}
           />
