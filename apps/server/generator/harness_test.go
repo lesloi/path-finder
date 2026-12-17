@@ -144,7 +144,7 @@ func TestHarness(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	looper := &countingLooper{Looper: zones.Profile(cfg.Surface)}
+	looper := &countingLooper{Looper: zones.Engine(footKey(cfg.Surface))}
 
 	fmt.Printf("%d start(s), %d seed(s), %d candidates, timeout %s, surface %s\n",
 		len(cfg.Starts), len(cfg.Seeds), cmpOr(cfg.Candidates, defaultCandidates), timeout, cfg.Surface)
@@ -186,7 +186,7 @@ func run(t *testing.T, cfg harnessConfig, looper *countingLooper, st harnessStar
 		t.Fatal(err)
 	}
 	g := &Generator{
-		Engines: map[string]Looper{cfg.Surface: looper}, Candidates: cfg.Candidates, MaxRoutes: limit, StopAfter: cfg.StopAfter,
+		Engines: map[engine.EngineKey]Looper{footKey(cfg.Surface): looper}, Candidates: cfg.Candidates, MaxRoutes: limit, StopAfter: cfg.StopAfter,
 		Seed: func() uint64 { return seed },
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)

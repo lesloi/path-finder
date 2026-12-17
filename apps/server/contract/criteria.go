@@ -143,124 +143,22 @@ func ParseCriteria(body []byte, countElevationGain bool) (Criteria, error) {
 	}
 
 	var c Criteria
-	start := obj["start"]
-	if c.Start, ok = position(start); !ok {
-		return fail("start", "start must be a longitude and a latitude")
-	}
-
-	target, ok := obj["target"].(map[string]any)
-	if !ok || len(target) != 1 {
-		return fail("target", "target must be a distance or a duration")
-	}
-	if v, isDistance := target["distance"]; isDistance {
-		d, ok := within(v, bounds.MinDistanceKm, bounds.MaxDistanceKm)
-		if !ok {
-			return fail("target", "target distance out of bounds")
-		}
-		c.Target.Distance = d
-	} else {
-		d, ok := within(target["duration"], bounds.DurationMinutes.Min, bounds.DurationMinutes.Max)
-		if !ok {
-			return fail("target", "target duration out of bounds")
-		}
-		c.Target.Duration = d
-	}
-
 	var gain *ElevationGain
-	switch v := obj["elevationGain"].(type) {
-	case nil:
-		if _, present := obj["elevationGain"]; present {
-			return fail("elevationGain", "target elevation gain out of bounds")
-		}
-	case string:
-		if v != "flat" && v != "hilly" {
-			return fail("elevationGain", "target elevation gain out of bounds")
-		}
-		gain = &ElevationGain{Shortcut: v}
-	default:
-		m, ok := within(v, 0, bounds.MaxGainMetres)
-		if !ok {
-			return fail("elevationGain", "target elevation gain out of bounds")
-		}
-		gain = &ElevationGain{Metres: m}
-	}
-
-	surface, _ := obj["surface"].(string)
-	if !contains(bounds.Surfaces, surface) {
-		return fail("surface", "unknown surface preference")
-	}
-	c.Surface = surface
-
-	pace, ok := within(obj["pace"], bounds.PaceMinutesPerKm.Min, bounds.PaceMinutesPerKm.Max)
-	if !ok {
-		return fail("pace", "pace out of bounds")
-	}
-	c.Pace = pace
-
-	if v, present := obj["end"]; present {
-		end, ok := position(v)
-		if !ok {
-			return fail("end", "end must be a longitude and a latitude")
-		}
-		c.End = &end
-	}
-
-	if v, present := obj["repeats"]; present {
-		repeats, ok := v.(bool)
-		if !ok {
-			return fail("repeats", "repeats must be true or false")
-		}
-		// A lap starts where it ends: a route that finishes elsewhere has no loop to repeat.
-		if repeats && c.End != nil {
-			return fail("repeats", "a route with an end point cannot repeat its loop")
-		}
-		c.Repeats = repeats
-	}
-
-	if v, present := obj["includeTechnical"]; present {
-		include, ok := v.(bool)
-		if !ok {
-			return fail("includeTechnical", "includeTechnical must be true or false")
-		}
-		c.IncludeTechnical = include
-	}
-
-	if raw, present := obj["waypoints"]; present {
-		list, ok := raw.([]any)
-		if !ok || len(list) > bounds.MaxWaypoints {
-			return fail("waypoints", "waypoints must be a short list of longitudes and latitudes")
-		}
-		for _, item := range list {
-			p, ok := position(item)
-			if !ok {
-				return fail("waypoints", "a waypoint must be a longitude and a latitude")
-			}
-			c.Waypoints = append(c.Waypoints, p)
-		}
-	}
-
-	if raw, present := obj["avoidedAreas"]; present {
-		list, ok := raw.([]any)
-		if !ok || len(list) > bounds.MaxAvoidedAreas {
-			return fail("avoidedAreas", "avoided areas must be a short list of circles")
-		}
-		for i, item := range list {
-			area, ok := avoidedArea(item)
-			if !ok {
-				return Criteria{}, &CriteriaError{Field: "avoidedAreas", Message: "an avoided area must be a centre and a radius within bounds", Area: i + 1}
-			}
-			if area.contains(c.Start) {
-				return Criteria{}, &CriteriaError{Field: "avoidedAreas", Message: "the start is inside an avoided area", Area: i + 1}
-			}
-			for _, w := range c.Waypoints {
-				if area.contains(w) {
-					return Criteria{}, &CriteriaError{Field: "avoidedAreas", Message: "a waypoint is inside an avoided area", Area: i + 1}
-				}
-			}
-			if c.End != nil && area.contains(*c.End) {
-				return Criteria{}, &CriteriaError{Field: "avoidedAreas", Message: "the end is inside an avoided area", Area: i + 1}
-			}
-			c.AvoidedAreas = append(c.AvoidedAreas, area)
+	// The order is the one faults are named in; a later step may read what an earlier one set.
+	for _, parse := range []func() error{
+		func() (err error) { c.Start, err = parseStart(obj); return },
+		func() (err error) { c.Target, err = parseTarget(obj); return },
+		func() (err error) { gain, err = parseElevationGain(obj); return },
+		func() (err error) { c.Surface, err = parseSurface(obj); return },
+		func() (err error) { c.Pace, err = parsePace(obj); return },
+		func() (err error) { c.End, err = parseEnd(obj); return },
+		func() (err error) { c.Repeats, err = parseRepeats(obj, c.End); return },
+		func() (err error) { c.IncludeTechnical, err = parseIncludeTechnical(obj); return },
+		func() (err error) { c.Waypoints, err = parseWaypoints(obj); return },
+		func() (err error) { c.AvoidedAreas, err = parseAvoidedAreas(obj, c); return },
+	} {
+		if err := parse(); err != nil {
+			return Criteria{}, err
 		}
 	}
 
@@ -281,6 +179,175 @@ func ParseCriteria(body []byte, countElevationGain bool) (Criteria, error) {
 		return fail("target", "target duration makes too long a route at this pace")
 	}
 	return c, nil
+}
+
+func invalid(field, message string) *CriteriaError {
+	return &CriteriaError{Field: field, Message: message}
+}
+
+func parseStart(obj map[string]any) ([2]float64, error) {
+	start, ok := position(obj["start"])
+	if !ok {
+		return start, invalid("start", "start must be a longitude and a latitude")
+	}
+	return start, nil
+}
+
+func parseTarget(obj map[string]any) (Target, error) {
+	var t Target
+	target, ok := obj["target"].(map[string]any)
+	if !ok || len(target) != 1 {
+		return t, invalid("target", "target must be a distance or a duration")
+	}
+	if v, isDistance := target["distance"]; isDistance {
+		d, ok := within(v, bounds.MinDistanceKm, bounds.MaxDistanceKm)
+		if !ok {
+			return t, invalid("target", "target distance out of bounds")
+		}
+		t.Distance = d
+	} else {
+		d, ok := within(target["duration"], bounds.DurationMinutes.Min, bounds.DurationMinutes.Max)
+		if !ok {
+			return t, invalid("target", "target duration out of bounds")
+		}
+		t.Duration = d
+	}
+	return t, nil
+}
+
+// parseElevationGain returns nil when the request asks for none.
+func parseElevationGain(obj map[string]any) (*ElevationGain, error) {
+	outOfBounds := invalid("elevationGain", "target elevation gain out of bounds")
+	switch v := obj["elevationGain"].(type) {
+	case nil:
+		if _, present := obj["elevationGain"]; present {
+			return nil, outOfBounds
+		}
+		return nil, nil
+	case string:
+		if v != "flat" && v != "hilly" {
+			return nil, outOfBounds
+		}
+		return &ElevationGain{Shortcut: v}, nil
+	default:
+		m, ok := within(v, 0, bounds.MaxGainMetres)
+		if !ok {
+			return nil, outOfBounds
+		}
+		return &ElevationGain{Metres: m}, nil
+	}
+}
+
+func parseSurface(obj map[string]any) (string, error) {
+	surface, _ := obj["surface"].(string)
+	if !contains(bounds.Surfaces, surface) {
+		return "", invalid("surface", "unknown surface preference")
+	}
+	return surface, nil
+}
+
+func parsePace(obj map[string]any) (float64, error) {
+	pace, ok := within(obj["pace"], bounds.PaceMinutesPerKm.Min, bounds.PaceMinutesPerKm.Max)
+	if !ok {
+		return 0, invalid("pace", "pace out of bounds")
+	}
+	return pace, nil
+}
+
+// parseEnd returns nil for a loop.
+func parseEnd(obj map[string]any) (*[2]float64, error) {
+	v, present := obj["end"]
+	if !present {
+		return nil, nil
+	}
+	end, ok := position(v)
+	if !ok {
+		return nil, invalid("end", "end must be a longitude and a latitude")
+	}
+	return &end, nil
+}
+
+func parseRepeats(obj map[string]any, end *[2]float64) (bool, error) {
+	v, present := obj["repeats"]
+	if !present {
+		return false, nil
+	}
+	repeats, ok := v.(bool)
+	if !ok {
+		return false, invalid("repeats", "repeats must be true or false")
+	}
+	// A lap starts where it ends: a route that finishes elsewhere has no loop to repeat.
+	if repeats && end != nil {
+		return false, invalid("repeats", "a route with an end point cannot repeat its loop")
+	}
+	return repeats, nil
+}
+
+func parseIncludeTechnical(obj map[string]any) (bool, error) {
+	v, present := obj["includeTechnical"]
+	if !present {
+		return false, nil
+	}
+	include, ok := v.(bool)
+	if !ok {
+		return false, invalid("includeTechnical", "includeTechnical must be true or false")
+	}
+	return include, nil
+}
+
+func parseWaypoints(obj map[string]any) ([][2]float64, error) {
+	raw, present := obj["waypoints"]
+	if !present {
+		return nil, nil
+	}
+	list, ok := raw.([]any)
+	if !ok || len(list) > bounds.MaxWaypoints {
+		return nil, invalid("waypoints", "waypoints must be a short list of longitudes and latitudes")
+	}
+	var waypoints [][2]float64
+	for _, item := range list {
+		p, ok := position(item)
+		if !ok {
+			return nil, invalid("waypoints", "a waypoint must be a longitude and a latitude")
+		}
+		waypoints = append(waypoints, p)
+	}
+	return waypoints, nil
+}
+
+// parseAvoidedAreas refuses an area that holds a point of c, whose points are read before.
+func parseAvoidedAreas(obj map[string]any, c Criteria) ([]AvoidedArea, error) {
+	raw, present := obj["avoidedAreas"]
+	if !present {
+		return nil, nil
+	}
+	list, ok := raw.([]any)
+	if !ok || len(list) > bounds.MaxAvoidedAreas {
+		return nil, invalid("avoidedAreas", "avoided areas must be a short list of circles")
+	}
+	var areas []AvoidedArea
+	for i, item := range list {
+		atFault := func(message string) error {
+			return &CriteriaError{Field: "avoidedAreas", Message: message, Area: i + 1}
+		}
+		area, ok := avoidedArea(item)
+		if !ok {
+			return nil, atFault("an avoided area must be a centre and a radius within bounds")
+		}
+		if area.contains(c.Start) {
+			return nil, atFault("the start is inside an avoided area")
+		}
+		for _, w := range c.Waypoints {
+			if area.contains(w) {
+				return nil, atFault("a waypoint is inside an avoided area")
+			}
+		}
+		if c.End != nil && area.contains(*c.End) {
+			return nil, atFault("the end is inside an avoided area")
+		}
+		areas = append(areas, area)
+	}
+	return areas, nil
 }
 
 // avoidedArea reads a centre and a radius.

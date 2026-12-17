@@ -120,13 +120,13 @@ func serve() {
 		log.Fatal(err)
 	}
 	log.Printf("%d zone(s) opened in %s", zones.Len(), time.Since(opened).Round(time.Millisecond))
-	engines := make(map[string]generator.Looper, len(engine.ProfileNames))
-	for _, name := range engine.ProfileNames {
-		z := zones.Profile(name)
+	engines := make(map[engine.EngineKey]generator.Looper, len(keys))
+	for _, key := range keys {
+		z := zones.Engine(key)
 		if z == nil { // a nil pointer in an interface is not a nil interface: fail here, not in a request
-			log.Fatalf("the data holds no zone for the %s profile", name)
+			log.Fatalf("the data holds no zone for the %s profile by %s", key.Profile, key.Mode)
 		}
-		engines[name] = z
+		engines[key] = z
 	}
 	if cfg.LoopLimit == 0 {
 		cfg.LoopLimit = engine.DefaultConcurrentSearches() // LOOP_LIMIT forces another
