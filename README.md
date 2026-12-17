@@ -19,8 +19,9 @@
 
 ## Features
 
-- **Three to five loops** from a start point, a target distance or duration, an optional
-  target elevation gain, and a surface preference (paved or trails)
+- **Up to eight routes** from a start point, a target distance or duration, an optional
+  target elevation gain, and a surface preference (paved, trails or any), as loops or to
+  an end point
 - **Routes on a map**, with elevation profile and estimated duration from your pace
   (from IGN BD ALTI elevation stored in the server's graph)
 - **GPX export** for your watch (Garmin, Coros, Polar…)
@@ -33,11 +34,14 @@
 
 - **No accounts, no analytics, no tracking.**
 - **Your routes and settings stay in your browser.**
-- **Only what a route needs is sent** to the app's own server: start point,
-  target distance or duration, elevation gain, surface preference, and pace. It generates
-  the routes and keeps nothing.
+- **Only what a route needs is sent** to the app's own server: start point, end point,
+  waypoints and areas to avoid, target distance or duration, elevation gain, pace, and route
+  options (surface preference, repeated laps, technical paths). It generates the routes and
+  keeps nothing.
 - **Map tiles**, with their fonts and icons, come from the French national mapping agency
   (IGN).
+- **Address and place search** goes from your browser straight to IGN: the text you type,
+  as you type it, and where the map is looking.
 - **Points of interest** load from the app's own server, as tiles. A tile request
   reveals the area you view (~30 km) and is never logged.
 
@@ -66,8 +70,8 @@ See [CONTRIBUTING.md](./CONTRIBUTING.md).
 
 - Routing data © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors,
   under the ODbL
-- Map tiles (Plan IGN) and elevation (BD ALTI) from
-  [IGN](https://www.ign.fr), under the Licence Ouverte
+- Map tiles (Plan IGN), elevation (BD ALTI) and address search (Base Adresse Nationale,
+  BD TOPO) from [IGN](https://www.ign.fr), under the Licence Ouverte
 
 ## License
 
