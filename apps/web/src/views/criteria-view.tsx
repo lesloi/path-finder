@@ -30,6 +30,7 @@ import { SearchingPanel } from './searching-panel.tsx';
 import { LocateIcon } from './start-point-field.tsx';
 import { CriteriaFields } from './criteria-fields.tsx';
 import { FoldablePanel } from './foldable-panel.tsx';
+import { MapBanner } from './map-banner.tsx';
 import { useRouteBrowser } from './use-route-browser.ts';
 import { RouteSetView } from './route-set-view.tsx';
 import {
@@ -908,67 +909,47 @@ export function CriteriaView({ language, pageOpen = false }: { language: Languag
         />
       )}
       {picking && (
-        <div data-testid="criteria-pick-bar" className={`${MAP_NOTICE} flex items-center gap-3 py-1 pr-1 pl-4`}>
+        <MapBanner
+          testId="criteria-pick-bar"
+          actionTestId="criteria-pick-cancel"
+          className={MAP_NOTICE}
+          action={t.cancelPick}
+          onAction={() => setMode(undefined)}
+        >
           {desktop ? t.pickStart : t.pickStartTouch}
-          <button
-            type="button"
-            data-testid="criteria-pick-cancel"
-            className="min-h-touch rounded-full px-3 font-semibold text-accent"
-            onClick={() => setMode(undefined)}
-          >
-            {t.cancelPick}
-          </button>
-        </div>
+        </MapBanner>
       )}
       {/* Always there, so that what a refused tap says is announced: a region that comes with its text is not. */}
       <div className={TOP_NOTICES}>
         {placing && (
-          <div
-            data-testid="criteria-waypoint-bar"
-            className="flex items-center gap-3 rounded-md bg-surface py-1 pr-1 pl-4 text-ink-2 shadow-float"
+          <MapBanner
+            testId="criteria-waypoint-bar"
+            actionTestId="criteria-waypoint-done"
+            action={t.waypointsDone}
+            onAction={() => setMode(undefined)}
           >
             {desktop ? t.placeWaypoint : t.placeWaypointTouch}
-            <button
-              type="button"
-              data-testid="criteria-waypoint-done"
-              className="min-h-touch rounded-full px-3 font-semibold text-accent"
-              onClick={() => setMode(undefined)}
-            >
-              {t.waypointsDone}
-            </button>
-          </div>
+          </MapBanner>
         )}
         {finishing && (
-          <div
-            data-testid="criteria-end-bar"
-            className="flex items-center gap-3 rounded-md bg-surface py-1 pr-1 pl-4 text-ink-2 shadow-float"
+          <MapBanner
+            testId="criteria-end-bar"
+            actionTestId="criteria-end-cancel"
+            action={t.cancelPick}
+            onAction={() => setMode(undefined)}
           >
             {desktop ? t.placeEnd : t.placeEndTouch}
-            <button
-              type="button"
-              data-testid="criteria-end-cancel"
-              className="min-h-touch rounded-full px-3 font-semibold text-accent"
-              onClick={() => setMode(undefined)}
-            >
-              {t.cancelPick}
-            </button>
-          </div>
+          </MapBanner>
         )}
         {avoiding && (
-          <div
-            data-testid="criteria-avoided-bar"
-            className="flex items-center gap-3 rounded-md bg-surface py-1 pr-1 pl-4 text-ink-2 shadow-float"
+          <MapBanner
+            testId="criteria-avoided-bar"
+            actionTestId="criteria-avoided-done"
+            action={t.waypointsDone}
+            onAction={() => setMode(undefined)}
           >
             {desktop ? t.placeAvoidedArea : t.placeAvoidedAreaTouch}
-            <button
-              type="button"
-              data-testid="criteria-avoided-done"
-              className="min-h-touch rounded-full px-3 font-semibold text-accent"
-              onClick={() => setMode(undefined)}
-            >
-              {t.waypointsDone}
-            </button>
-          </div>
+          </MapBanner>
         )}
         {/* Under the banner, which keeps asking for a point. */}
         <p
