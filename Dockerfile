@@ -3,7 +3,7 @@
 # subdirectory per territory) on /data.
 
 FROM node:26-slim AS web
-RUN npm install --global pnpm@12.6.0
+RUN npm install --global pnpm@12.29.0
 WORKDIR /app
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY apps/web/package.json apps/web/
@@ -20,7 +20,7 @@ RUN CGO_ENABLED=0 go build -trimpath -o /server .
 
 # Alpine, not distroless: the job that rebuilds the data runs this same image and needs a shell and wget (busybox, with
 # HTTPS); coreutils for `mv -T`, which swaps the link of the current build in one step.
-FROM alpine:3.24
+FROM alpine:3.25
 RUN apk add --no-cache coreutils
 USER 65532:65532
 COPY --from=server /server /server
