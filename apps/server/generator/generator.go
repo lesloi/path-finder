@@ -23,8 +23,8 @@ type Looper interface {
 
 // Generator builds route sets. It is safe for concurrent use.
 type Generator struct {
-	// Engines by surface preference ("any", "paved", "unpaved").
-	Engines map[string]Looper
+	// Engines by travel mode and surface preference.
+	Engines map[engine.EngineKey]Looper
 	// Candidates is how many loops to ask the engine for (default defaultCandidates).
 	Candidates int
 	// MaxRoutes is how many matches a route set holds at most, and where the search stops (default maxRoutes).
@@ -59,7 +59,8 @@ func (g *Generator) Generate(ctx context.Context, body json.RawMessage) (any, er
 	if err != nil {
 		return nil, err
 	}
-	looper := g.Engines[criteria.Surface]
+	// Walking is the only travel mode the server serves until cycling arrives (#380).
+	looper := g.Engines[engine.EngineKey{Mode: engine.Foot, Profile: criteria.Surface}]
 	if looper == nil {
 		return nil, errors.New("generator: no engine for surface preference " + criteria.Surface)
 	}

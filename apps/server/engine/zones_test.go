@@ -55,7 +55,7 @@ func writeZone(t *testing.T, dir string, g *testGraph) {
 
 func loopsFrom(t *testing.T, z *Zones, from Point) ([]*Route, error) {
 	t.Helper()
-	loops := z.Profile("any")
+	loops := z.Engine(footKey("any"))
 	if loops == nil {
 		t.Fatal("no any profile")
 	}
@@ -76,7 +76,7 @@ func TestZonesOfAFlatDirectoryAreOneZone(t *testing.T) {
 	if loops, err := loopsFrom(t, z, centre); err != nil || len(loops) == 0 {
 		t.Errorf("loops from the zone: %d, %v", len(loops), err)
 	}
-	if z.Profile("teleport") != nil {
+	if z.Engine(footKey("teleport")) != nil {
 		t.Error("a profile that was not opened has loops")
 	}
 }
@@ -284,7 +284,7 @@ func TestZonesFindTheDirectLoopInTheZoneOfTheStart(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	profile := z.Profile("any")
+	profile := z.Engine(footKey("any"))
 	toward := func(p Point, northM float64) Point { return Point{p.Lat + northM/metersPerDegree, p.Lon} }
 
 	r, err := profile.DirectLoop(context.Background(), DirectLoopRequest{Start: eastCentre, Waypoints: []Point{toward(eastCentre, 300)}})
@@ -315,7 +315,7 @@ func TestAWaypointOffTheWaysIsNotTakenForTheStartWhenAnotherZoneAnswersFirst(t *
 	}
 	offTheWays := Point{centre.Lat + 3000/metersPerDegree, centre.Lon} // 1 km north of the lattice's last row
 
-	_, err = z.Profile("any").DirectLoop(context.Background(), DirectLoopRequest{Start: centre, Waypoints: []Point{offTheWays}})
+	_, err = z.Engine(footKey("any")).DirectLoop(context.Background(), DirectLoopRequest{Start: centre, Waypoints: []Point{offTheWays}})
 
 	var we *WaypointError
 	if !errors.As(err, &we) || we.Index != 1 {

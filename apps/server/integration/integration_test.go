@@ -46,9 +46,10 @@ func serverOn(t *testing.T, dir string) http.Handler {
 	if err != nil {
 		t.Fatal(err)
 	}
-	engines := map[string]generator.Looper{}
+	engines := map[engine.EngineKey]generator.Looper{}
 	for _, name := range engine.ProfileNames {
-		engines[name] = zones.Profile(name)
+		key := engine.EngineKey{Mode: engine.Foot, Profile: name}
+		engines[key] = zones.Engine(key)
 	}
 	web := t.TempDir()
 	if err := os.WriteFile(filepath.Join(web, "build-id"), []byte("build-1"), 0o644); err != nil {
@@ -269,7 +270,7 @@ func TestTheSurfacePreferenceSteersTheSearch(t *testing.T) {
 	for _, name := range engine.ProfileNames {
 		var unpaved, total float64
 		for seed := uint64(1); seed <= 5; seed++ {
-			loops, err := zones.Profile(name).Loops(context.Background(), engine.LoopRequest{
+			loops, err := zones.Engine(engine.EngineKey{Mode: engine.Foot, Profile: name}).Loops(context.Background(), engine.LoopRequest{
 				Start: engine.Point{Lat: standin.Start[1], Lon: standin.Start[0]}, Distance: 8000, Candidates: 10, Seed: seed,
 				IncludeTechnical: true, // the stand-in's unpaved ways are the technical ones
 			})

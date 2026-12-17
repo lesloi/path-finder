@@ -253,10 +253,9 @@ func (r *Reloader) Watch(ctx context.Context, every time.Duration, logf func(for
 // Len is the number of zones now served.
 func (r *Reloader) Len() int { return r.cur.Load().Len() }
 
-// Profile returns the loops of one profile over the zones served when each search starts, or nil when the
-// profile was not opened.
-func (r *Reloader) Profile(name string) *ProfileZones {
-	key := EngineKey{Foot, name}
+// Engine returns the loops of one engine over the zones served when each search starts, or nil when it was
+// not opened.
+func (r *Reloader) Engine(key EngineKey) *ProfileZones {
 	if r.cur.Load().Engine(key) == nil {
 		return nil
 	}
@@ -320,10 +319,6 @@ func zoneDirs(dir string) (dirs []string, flat bool, err error) {
 
 // Len is the number of zones.
 func (z *Zones) Len() int { return len(z.zones) }
-
-// Profile returns the loops of one foot profile over all the zones, or nil when it was not opened. Walking is the
-// only travel mode the server serves until cycling arrives (#380).
-func (z *Zones) Profile(name string) *ProfileZones { return z.Engine(EngineKey{Foot, name}) }
 
 // Engine returns the loops of one engine over all the zones, or nil when it was not opened.
 func (z *Zones) Engine(key EngineKey) *ProfileZones {

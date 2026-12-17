@@ -13,6 +13,11 @@ import (
 	"github.com/lesloi/path-finder/apps/server/engine"
 )
 
+// footKey is the engine a foot request of a surface preference asks.
+func footKey(surface string) engine.EngineKey {
+	return engine.EngineKey{Mode: engine.Foot, Profile: surface}
+}
+
 type fakeLooper struct {
 	loops []*engine.Route
 	err   error
@@ -92,7 +97,7 @@ func generate(t *testing.T, looper *fakeLooper, ctx context.Context, request str
 
 func generateSet(t *testing.T, looper *fakeLooper, ctx context.Context, request string) (contract.RouteSet, error) {
 	t.Helper()
-	g := &Generator{Engines: map[string]Looper{"any": looper}, Seed: func() uint64 { return 42 }}
+	g := &Generator{Engines: map[engine.EngineKey]Looper{footKey("any"): looper}, Seed: func() uint64 { return 42 }}
 	out, err := g.Generate(ctx, json.RawMessage(request))
 	if err != nil {
 		return contract.RouteSet{}, err
@@ -327,7 +332,7 @@ func TestGenerateSkipsALoopWithNoLength(t *testing.T) {
 
 func TestGenerateUsesTheEngineOfTheSurfacePreference(t *testing.T) {
 	anyLooper, paved, unpaved := &fakeLooper{}, &fakeLooper{}, &fakeLooper{}
-	g := &Generator{Engines: map[string]Looper{"any": anyLooper, "paved": paved, "unpaved": unpaved}}
+	g := &Generator{Engines: map[engine.EngineKey]Looper{footKey("any"): anyLooper, footKey("paved"): paved, footKey("unpaved"): unpaved}}
 	if _, err := g.Generate(context.Background(), json.RawMessage(`{"start":[6.1294,45.8992],"target":{"distance":5},"surface":"unpaved","pace":5}`)); err != nil {
 		t.Fatal(err)
 	}
@@ -696,7 +701,7 @@ func TestGenerateKeepsAnEmptyAnswerForAStartPointOffTheWaysWithoutWaypoints(t *t
 func TestGenerateKeepsAtMostTheMaxRoutesItIsGiven(t *testing.T) {
 	// Arrange: three loops that do not overlap, all matches, and a cap of two
 	looper := &fakeLooper{loops: []*engine.Route{engineLoop(0), engineLoop(120), engineLoop(240)}}
-	g := &Generator{Engines: map[string]Looper{"any": looper}, MaxRoutes: 2, Seed: func() uint64 { return 42 }}
+	g := &Generator{Engines: map[engine.EngineKey]Looper{footKey("any"): looper}, MaxRoutes: 2, Seed: func() uint64 { return 42 }}
 	// Act
 	out, err := g.Generate(context.Background(), json.RawMessage(body))
 	if err != nil {
@@ -726,7 +731,7 @@ func enoughFor(t *testing.T, g *Generator) func(heading float64) bool {
 func enoughForRequest(t *testing.T, g *Generator, request string) func(heading float64) bool {
 	t.Helper()
 	looper := &fakeLooper{}
-	g.Engines, g.Seed = map[string]Looper{"any": looper}, func() uint64 { return 42 }
+	g.Engines, g.Seed = map[engine.EngineKey]Looper{footKey("any"): looper}, func() uint64 { return 42 }
 	if _, err := g.Generate(context.Background(), json.RawMessage(request)); err != nil {
 		t.Fatal(err)
 	}

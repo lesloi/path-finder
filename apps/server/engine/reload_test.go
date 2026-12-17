@@ -72,7 +72,7 @@ func newReloader(t *testing.T, dir string) *Reloader {
 }
 
 func reloaderLoops(r *Reloader, from Point, enough func([]*Route) bool) ([]*Route, error) {
-	return r.Profile("any").Loops(context.Background(), LoopRequest{Start: from, Distance: 3000, Candidates: 8, Seed: 3, Enough: enough})
+	return r.Engine(footKey("any")).Loops(context.Background(), LoopRequest{Start: from, Distance: 3000, Candidates: 8, Seed: 3, Enough: enough})
 }
 
 func TestReloadDoesNothingWhileTheFilesAreTheSame(t *testing.T) {
@@ -347,7 +347,7 @@ func TestASearchStoppedEarlyLeavesNothingReadingTheReplacedFiles(t *testing.T) {
 			writeZone(t, dir, old)
 			base := openMappings.Load()
 			r := newReloader(t, dir)
-			_, _ = r.Profile("any").Loops(stop.ctx, LoopRequest{Start: centre, Distance: 3000, Candidates: 64, Seed: 3, Enough: stop.enough})
+			_, _ = r.Engine(footKey("any")).Loops(stop.ctx, LoopRequest{Start: centre, Distance: 3000, Candidates: 64, Seed: 3, Enough: stop.enough})
 
 			next, _ := zoneGraph(0, 0)
 			replaceZone(t, dir, next)
