@@ -31,6 +31,7 @@ import { LocateIcon } from './start-point-field.tsx';
 import { CriteriaFields } from './criteria-fields.tsx';
 import { FoldablePanel } from './foldable-panel.tsx';
 import { MapBanner } from './map-banner.tsx';
+import { useLocate } from './use-locate.ts';
 import { useRouteBrowser } from './use-route-browser.ts';
 import { RouteSetView } from './route-set-view.tsx';
 import {
@@ -120,8 +121,6 @@ const NO_START: Position = [0, 0];
  */
 // Two readings of a point of interest this close are the same point.
 const SAME_POI_KM = 0.005;
-// Some browsers never call back when the permission prompt is dismissed; the 10 s timeout starts only after it is granted.
-const LOCATE_GIVE_UP = 15_000;
 
 const NO_AREAS: AvoidedArea[] = [];
 
@@ -158,8 +157,6 @@ export function CriteriaView({ language, pageOpen = false }: { language: Languag
   // The name of the place the start point was found from, if it was: shown beside the coordinates, kept here for this
   // visit only, and dropped as soon as the start point comes from anywhere else.
   const [place, setPlace] = useState<string>();
-  const [locating, setLocating] = useState(false);
-  const locateTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   // Where the server can route; unknown until it says, or if it cannot: then the server's own refusal stands.
   const coverage = useCoverage();
   const uncoveredId = useId();
@@ -461,36 +458,11 @@ export function CriteriaView({ language, pageOpen = false }: { language: Languag
     setToast({ problem, start });
   }
 
-  // Geolocation is asked for only here, when the user taps a "My location" button.
-  function locate() {
-    if (locateTimer.current) return;
-    setToast(undefined);
-    if (!navigator.geolocation) return warn('unavailable');
-    setLocating(true);
-    // The ref, not the state, guards: two taps can come before the next render.
-    const request = setTimeout(() => settle(request), LOCATE_GIVE_UP);
-    locateTimer.current = request;
-    navigator.geolocation.getCurrentPosition(
-      ({ coords }) => {
-        settle(request);
-        moveStart([coords.longitude, coords.latitude]);
-      },
-      () => {
-        settle(request);
-        warn('unavailable');
-      },
-      // Without a timeout, a position that never comes would never show the toast.
-      { timeout: 10_000 },
-    );
-  }
-
-  // A request that was given up on must not end the one that replaced it.
-  function settle(request: ReturnType<typeof setTimeout>) {
-    if (locateTimer.current !== request) return;
-    clearTimeout(request);
-    locateTimer.current = undefined;
-    setLocating(false);
-  }
+  const { locating, locate } = useLocate({
+    onStart: () => setToast(undefined),
+    onPosition: moveStart,
+    onUnavailable: () => warn('unavailable'),
+  });
 
   const refusals = {
     uncovered: t.waypointUncovered,
