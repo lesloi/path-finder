@@ -9,7 +9,7 @@ criteria, so the user can pick one and export it to a GPS watch.
 
 **Start point**:
 Where every generated route begins, and ends too unless the user sets an **end point**. Set from the device
-location or by picking a spot on the map.
+location, by searching an address or place name, or by picking a spot on the map.
 _Avoid_: Origin, departure
 
 **Criteria**:
@@ -21,7 +21,8 @@ _Avoid_: Filters, query, search parameters
 
 **End point**:
 Where a **point-to-point route** finishes. Optional: without one, routes are loops that end at the start point.
-Set by picking a spot on the map; the user can go back to a loop by clearing it.
+Set by searching an address or place name, or by picking a spot on the map; the user can go back to a loop by
+clearing it.
 _Avoid_: Destination, arrival
 
 **Waypoint**:

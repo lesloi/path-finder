@@ -17,7 +17,7 @@ propose another with your arguments, then rewrite the entry. Git keeps the histo
 - **Points of interest are static tiles** (grid at zoom 10) built from our own OSM extract. A tile
   reveals only a ~30 km area and is cacheable; a `bbox` endpoint or Overpass would reveal exactly what
   the user looks at.
-- **The start point is searched by address or place name through the IGN Géoplateforme.**
+- **The start and end points are searched by address or place name through the IGN Géoplateforme.**
   `data.geopf.fr/geocodage/search` answers addresses (BAN), towns and places (BD TOPO), which a point
   picked on the map cannot name. The browser asks it directly: it is the same host as the tiles,
   already the only third party, so the CSP and the end-to-end guard need no other. What someone types
