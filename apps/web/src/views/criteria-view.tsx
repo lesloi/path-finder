@@ -11,13 +11,7 @@ import {
   type ReactNode,
 } from 'react';
 
-import {
-  areaContains,
-  AVOIDED_AREA_RADIUS,
-  MAX_AVOIDED_AREAS,
-  MAX_WAYPOINTS,
-  type AvoidedArea,
-} from '../contract/index.ts';
+import { MAX_AVOIDED_AREAS, MAX_WAYPOINTS } from '../contract/index.ts';
 import { useCoverage, useSettings } from '../state/index.ts';
 import { CriteriaBar } from './criteria-bar.tsx';
 import { criteriaChanged, criteriaRequest, useCriteriaDraft } from './criteria-form.tsx';
@@ -32,15 +26,13 @@ import { CriteriaFields } from './criteria-fields.tsx';
 import { FoldablePanel } from './foldable-panel.tsx';
 import { MapBanner } from './map-banner.tsx';
 import { useLocate } from './use-locate.ts';
+import { useRoutePoints } from './use-route-points.ts';
 import { useRouteBrowser } from './use-route-browser.ts';
 import { RouteSetView } from './route-set-view.tsx';
 import {
   criteriaSummary,
   importGpx,
   MAX_IMPORT_FILE_BYTES,
-  DEFAULT_AVOIDED_RADIUS,
-  fitRadius,
-  maxRadiusAround,
   formatPosition,
   isCovered,
   reverseRoute,
@@ -48,11 +40,6 @@ import {
   routesAtPace,
   type Position,
   type RouteSetRequest,
-  kmBetween,
-  waypointPoiAt,
-  waypointPoiKey,
-  type WaypointPoi,
-  type WaypointPois,
   shownPoiCategories,
 } from '../core/index.ts';
 import { commonText, criteriaText, routesText, type Language } from '../i18n/index.ts';
@@ -116,15 +103,6 @@ const TOP_NOTICES =
 const NO_START: Position = [0, 0];
 
 /**
- * The first view: where the user sets the criteria of a route set, over a full-screen map. Asking
- * for routes replaces the criteria with the route set, its routes drawn on the map.
- */
-// Two readings of a point of interest this close are the same point.
-const SAME_POI_KM = 0.005;
-
-const NO_AREAS: AvoidedArea[] = [];
-
-/**
  * The name of the app, as the heading of the home screen. A page, or the criteria layer, opens over the map in a
  * dialog that brings the only h1 of the document, so this one steps down to h2 meanwhile.
  */
@@ -148,47 +126,19 @@ function HomeHeading({
   );
 }
 
+/**
+ * The first view: where the user sets the criteria of a route set, over a full-screen map. Asking
+ * for routes replaces the criteria with the route set, its routes drawn on the map.
+ */
 export function CriteriaView({ language, pageOpen = false }: { language: Language; pageOpen?: boolean }) {
   const t = { ...commonText[language], ...criteriaText[language], ...routesText[language] };
   const desktop = useDesktop();
   // Kept here: the form is mounted in the column or in the sheet, whichever the screen shows.
   const draft = useCriteriaDraft();
-  const [start, setStart] = useState<Position>();
-  // The name of the place the start point was found from, if it was: shown beside the coordinates, kept here for this
-  // visit only, and dropped as soon as the start point comes from anywhere else.
-  const [place, setPlace] = useState<string>();
-  // Where the server can route; unknown until it says, or if it cannot: then the server's own refusal stands.
-  const coverage = useCoverage();
-  const uncoveredId = useId();
-  const startUncovered = useMemo(() => Boolean(start && coverage && !isCovered(coverage, start)), [start, coverage]);
-  // Where the map moves to: the device location, or typed coordinates.
-  const [focus, setFocus] = useState<Position>();
-  // What a tap on the map is for: the start point (`pick`, from the crosshair) or a waypoint (`place`); one at a time.
-  const [mode, setMode] = useState<'pick' | 'place' | 'avoid' | 'finish'>();
-  const picking = mode === 'pick';
-  const placing = mode === 'place';
-  const avoiding = mode === 'avoid';
-  const finishing = mode === 'finish';
-  // Where the route finishes when it is not a loop back to the start: kept here for this visit, as the waypoints are.
-  const [end, setEnd] = useState<Position>();
-  // The name of the place the end point was found from, as for the start point.
-  const [endPlace, setEndPlace] = useState<string>();
-  // The field of the end point is asked for, not always there: a loop is the usual route.
-  const [endOpen, setEndOpen] = useState(false);
-  // The points the routes go through, in the order placed: kept here with the start point, not in the criteria kept.
-  const [waypoints, setWaypoints] = useState<Position[]>([]);
-  // The circles routes keep out of: kept here too, for this visit only, as the waypoints are.
-  const [avoidedAreas, setAvoidedAreas] = useState<AvoidedArea[]>(NO_AREAS);
-  // A tap on the veiled part of the map was refused: the banner says why for a while.
-  const [refused, setRefused] = useState<'uncovered' | 'duplicate' | 'inside' | 'inArea'>();
-  // The points of interest some waypoints were made from, by position; kept for the routes found, as for the criteria.
-  const [waypointPois, setWaypointPois] = useState<WaypointPois>({});
   // On phones, the criteria are a layer over the map; the height of the sheet is what the routes are framed clear of.
   const [layerOpen, setLayerOpen] = useState(false);
   // The criteria layer and the pages are dialogs over the map: each brings the only h1 of the document while it is open.
   const inSubPage = pageOpen || layerOpen;
-  // The sheet says it, and describes its button by it, only while the form does not show its own message.
-  const sheetUncovered = startUncovered && !layerOpen;
   const [sheetHeight, setSheetHeight] = useState(0);
   // On desktops, each panel folds down to its button, to free the map.
   const [formFolded, setFormFolded] = useState(false);
@@ -206,6 +156,59 @@ export function CriteriaView({ language, pageOpen = false }: { language: Languag
   // Clearing leaves nothing on screen: a status says it, for those who cannot see the list go.
   const [cleared, setCleared] = useState(false);
   const { routeSet, loading } = browser;
+  // Lets go of the route selected, with what was pointed at.
+  const deselect = () => {
+    browser.select(undefined);
+    browser.setPreview(undefined);
+    browser.setHover(undefined);
+  };
+  const {
+    start,
+    place,
+    focus,
+    setFocus,
+    mode,
+    setMode,
+    picking,
+    placing,
+    avoiding,
+    finishing,
+    end,
+    endPlace,
+    endOpen,
+    setEndOpen,
+    waypoints,
+    avoidedAreas,
+    refused,
+    setRefused,
+    waypointPois,
+    togglePlacing,
+    toggleAvoiding,
+    toggleFinishing,
+    addAvoidedArea,
+    resizeAvoidedArea,
+    removeAvoidedArea,
+    addWaypoint,
+    changeEnd,
+    moveEnd,
+    moveEndToPlace,
+    clearEnd,
+    removeWaypoint,
+    moveWaypoint,
+    changeStart,
+    moveStart,
+    changePlace,
+  } = useRoutePoints({
+    deselect,
+    dropRoutes: browser.drop,
+    unhighlightWaypoint: () => map.current?.highlightWaypoint(undefined),
+  });
+  // Where the server can route; unknown until it says, or if it cannot: then the server's own refusal stands.
+  const coverage = useCoverage();
+  const uncoveredId = useId();
+  const startUncovered = useMemo(() => Boolean(start && coverage && !isCovered(coverage, start)), [start, coverage]);
+  // The sheet says it, and describes its button by it, only while the form does not show its own message.
+  const sheetUncovered = startUncovered && !layerOpen;
   // Apart from the pace, so that a new pace only re-estimates the durations: by distance `routesAtPace` overrides the
   // duration estimated here, and by duration the request's pace is the one the routes were found at.
   const directed = useMemo(
@@ -299,14 +302,8 @@ export function CriteriaView({ language, pageOpen = false }: { language: Languag
   }, [pageOpen]);
 
   useToastTimeout(toast, () => setToast(undefined));
-  useToastTimeout(refused, () => setRefused(undefined));
 
   // Escape steps back on a desktop: first out of placing waypoints, then out of picking the start point on the map, then out of the route selected.
-  const deselect = () => {
-    browser.select(undefined);
-    browser.setPreview(undefined);
-    browser.setHover(undefined);
-  };
   const onKey = useEffectEvent((event: KeyboardEvent) => {
     if (event.key !== 'Escape' || event.defaultPrevented) return;
     if (mode) setMode(undefined);
@@ -317,130 +314,6 @@ export function CriteriaView({ language, pageOpen = false }: { language: Languag
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
   }, [desktop, pageOpen]);
-
-  // The routes found are not dropped when the waypoints change: they are told stale, as for any other criterion, but
-  // the route selected goes, as its dock numbers the waypoints it was found with.
-  function toggleMode(next: 'place' | 'avoid' | 'finish') {
-    if (mode === next) return setMode(undefined);
-    deselect();
-    setRefused(undefined);
-    setMode(next);
-  }
-  const togglePlacing = () => toggleMode('place');
-  const toggleAvoiding = () => toggleMode('avoid');
-  const toggleFinishing = () => toggleMode('finish');
-
-  // The points no area may hold or touch.
-  const points = [...(start ? [start] : []), ...waypoints, ...(end ? [end] : [])];
-
-  function addAvoidedArea(center: Position) {
-    if (avoidedAreas.length >= MAX_AVOIDED_AREAS) return;
-    // A new area shrinks to stay clear of the start point and the waypoints, which the server refuses to find inside
-    // one; it is refused only when there is no room left for the smallest.
-    if (maxRadiusAround(center, points) < AVOIDED_AREA_RADIUS.min) return setRefused('inside');
-    setRefused(undefined);
-    deselect();
-    setAvoidedAreas([...avoidedAreas, { center, radius: fitRadius(DEFAULT_AVOIDED_RADIUS, center, points) }]);
-    if (avoidedAreas.length + 1 >= MAX_AVOIDED_AREAS) setMode(undefined);
-  }
-
-  function resizeAvoidedArea(index: number, radius: number) {
-    deselect();
-    // An area grows up to the nearest point, not over it.
-    setAvoidedAreas(
-      avoidedAreas.map((area, i) => (i === index ? { ...area, radius: fitRadius(radius, area.center, points) } : area)),
-    );
-  }
-
-  function removeAvoidedArea(index: number) {
-    deselect();
-    setAvoidedAreas(avoidedAreas.filter((_, i) => i !== index));
-  }
-
-  function addWaypoint(position: Position, poi?: WaypointPoi) {
-    if (waypoints.length >= MAX_WAYPOINTS) return;
-    if (avoidedAreas.some((area) => areaContains(area, position))) return setRefused('inArea');
-    // The map reads a point's position to within metres, as the zoom changes: a point of interest tapped twice is
-    // the same one when the two readings are this close.
-    if (
-      poi &&
-      waypoints.some((waypoint) => waypointPoiAt(waypointPois, waypoint) && kmBetween(waypoint, position) < SAME_POI_KM)
-    ) {
-      return setRefused('duplicate');
-    }
-    setRefused(undefined);
-    if (poi) setWaypointPois({ ...waypointPois, [waypointPoiKey(position)]: poi });
-    setWaypoints([...waypoints, position]);
-    // The last one ends placing on its own.
-    if (waypoints.length + 1 >= MAX_WAYPOINTS) setMode(undefined);
-  }
-
-  function changeEnd(position: Position) {
-    if (avoidedAreas.some((area) => areaContains(area, position))) return setRefused('inArea');
-    setRefused(undefined);
-    deselect();
-    setEnd(position);
-    setEndPlace(undefined);
-    setMode(undefined);
-  }
-
-  // Typed, or found by its name: the form says when the end is inside an area to avoid, as it does for the start.
-  function moveEnd(position: Position, place?: string) {
-    deselect();
-    setRefused(undefined);
-    setEnd(position);
-    setEndPlace(place);
-    setMode((current) => (current === 'finish' ? undefined : current));
-  }
-
-  function moveEndToPlace(position: Position, place: string) {
-    setFocus(position);
-    moveEnd(position, place);
-  }
-
-  function clearEnd() {
-    deselect();
-    setEnd(undefined);
-    setEndPlace(undefined);
-    setEndOpen(false);
-    setMode((current) => (current === 'finish' ? undefined : current));
-  }
-
-  function removeWaypoint(index: number) {
-    deselect();
-    // The row under the pointer is gone, and with it the event that would clear the pin set apart.
-    map.current?.highlightWaypoint(undefined);
-    // Its point of interest stays in `waypointPois`: the routes found keep drawing and naming it, and a lookup is by exact position.
-    setWaypoints(waypoints.filter((_, i) => i !== index));
-  }
-
-  function moveWaypoint(from: number, to: number) {
-    deselect();
-    const moved = [...waypoints];
-    moved.splice(to, 0, moved.splice(from, 1)[0]!);
-    setWaypoints(moved);
-  }
-
-  function changeStart(position: Position, place?: string) {
-    // Routes from another start point would be stale.
-    if (start && (start[0] !== position[0] || start[1] !== position[1])) browser.drop();
-    setStart(position);
-    // The name always comes from this call: a start point set anywhere but by a search has none, and clears it.
-    setPlace(place);
-    setMode((current) => (current === 'pick' ? undefined : current));
-  }
-
-  // The device location and typed coordinates move the map there; a pick on the map does not.
-  function moveStart(position: Position) {
-    setFocus(position);
-    changeStart(position);
-  }
-
-  // A place found by its name moves the map there too, and its name stays beside the coordinates.
-  function changePlace(position: Position, place: string) {
-    setFocus(position);
-    changeStart(position, place);
-  }
 
   // The track is read here, in the browser: the file goes nowhere. It is shown as a route set of one, whose request
   // only holds what the figures need (its start and length, and the pace the durations follow).
