@@ -64,8 +64,7 @@ import { WaypointPin } from './waypoint-pin.tsx';
 import { NORTH_EPSILON, useRouteSnapshot } from './use-route-snapshot.ts';
 
 const LONG_PRESS_MS = 500;
-// At France's latitude the 100 px ruler reads about 1000 km at zoom 2.5.
-const MIN_ZOOM = 2.5;
+const MIN_ZOOM = 4;
 
 // The path of the flag icon (Lucide's `flag`): its pole stands on the point.
 const FLAG_PATH =
@@ -469,7 +468,6 @@ export function StartPointMap({
       style: basemapStyle(shownBasemap.current),
       center: [2.5, 46.6],
       zoom: 5,
-      // Past this the ruler would read over 1000 km: no route of this app is that long, so zooming out only shows sea.
       minZoom: MIN_ZOOM,
       attributionControl: false,
       // MapLibre words the names of its controls in English: ours are in the language of the app.
