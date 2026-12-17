@@ -68,13 +68,24 @@ func (g *Generator) Generate(ctx context.Context, body json.RawMessage) (any, er
 	if err != nil {
 		return nil, err
 	}
-	limit := cmpOr(g.MaxRoutes, maxRoutes)
-	stopAfter := cmpOr(g.StopAfter, defaultStopAfter)
-	candidates := cmpOr(g.Candidates, defaultCandidates)
+	req := g.loopRequest(criteria, km)
+	if criteria.End != nil {
+		routes, found, err := g.pointToPoint(ctx, looper, criteria, km, req)
+		if found || err != nil {
+			return routes, err
+		}
+		// The end is where the start is: the way between them has no length, and what is left to ask for is a loop.
+		criteria.End = nil
+	}
+	return g.loops(ctx, looper, criteria, km, req)
+}
+
+// loopRequest is what the engine is asked for: the loops of the criteria, km long.
+func (g *Generator) loopRequest(criteria contract.Criteria, km float64) engine.LoopRequest {
 	req := engine.LoopRequest{
 		Start:            engine.Point{Lat: criteria.Start[1], Lon: criteria.Start[0]},
 		Distance:         km * 1000,
-		Candidates:       candidates,
+		Candidates:       cmpOr(g.Candidates, defaultCandidates),
 		Seed:             g.seed(),
 		Avoided:          avoidedCircles(criteria.AvoidedAreas),
 		IncludeTechnical: criteria.IncludeTechnical,
@@ -97,48 +108,36 @@ func (g *Generator) Generate(ctx context.Context, body json.RawMessage) (any, er
 			},
 		}
 	}
-	if criteria.End != nil {
-		routes, found, err := g.pointToPoint(ctx, looper, criteria, km, req)
-		if found || err != nil {
-			return routes, err
-		}
-		// The end is where the start is: the way between them has no length, and what is left to ask for is a loop.
-		criteria.End = nil
-	}
-	// The loop straight through the waypoints is a candidate of its own: run once, or as many times as best meets
-	// the criteria when the user allows repeats. It is one candidate, so the ranking still has one direct loop.
+	return req
+}
+
+// loops is the route set of a route that comes back to its start.
+func (g *Generator) loops(ctx context.Context, looper Looper, criteria contract.Criteria, km float64, req engine.LoopRequest) (any, error) {
+	limit := cmpOr(g.MaxRoutes, maxRoutes)
 	set := newRanking(criteria, km)
 	enough := limit
-	// directOver tells whether the waypoints already make a route beyond the match bound: every loop through them is
-	// at least as long, so none can match, and the direct loop is the answer.
-	directOver := false
 	if len(criteria.Waypoints) > 0 {
-		for _, w := range criteria.Waypoints {
-			req.Waypoints = append(req.Waypoints, engine.Point{Lat: w[1], Lon: w[0]})
-		}
+		req.Waypoints = waypointPoints(criteria.Waypoints)
 		direct, directRoute, err := throughWaypoints(ctx, looper, criteria, req.Waypoints, req.Avoided)
 		if err != nil {
 			return nil, err
 		}
 		req.Direct = directRoute
 		if direct != nil {
+			// The loop straight through the waypoints is a candidate of its own: run once, or as many times as best
+			// meets the criteria when the user allows repeats. It is one candidate, so the ranking still has one
+			// direct loop.
 			set.add(g.bestDirect(criteria, direct, set))
 			// It keeps a place in the set (see ranking.routes), so one match fewer fills it.
 			enough = limit - set.directSuggestions()
-			if criteria.Target.Distance > 0 && (criteria.ElevationGain == nil || criteria.ElevationGain.Shortcut == "") &&
-				directRoute != nil && directRoute.Shortest > 0 {
-				targetM := criteria.Target.Distance * 1000
-				if directRoute.Shortest-targetM > matchTolerance.distance*targetM {
-					directOver = true
-				}
-			}
-			if directOver || overshoots(criteria, direct) {
+			if noneCanMatch(criteria, directRoute) || overshoots(criteria, direct) {
 				// Searching loops would only cost CPU: the shortest loop through the waypoints is already beyond the
 				// match bound, and every loop is at least that long; the direct loop is offered.
 				return routeSet(criteria, set.routes(limit)), nil
 			}
 		}
 	}
+	candidates, stopAfter := req.Candidates, cmpOr(g.StopAfter, defaultStopAfter)
 	loops, err := g.search(ctx, looper, req, set, 1, candidates, stopAfter, enough, limit)
 	switch {
 	case errors.Is(err, engine.ErrOffGraph), errors.Is(err, engine.ErrNoLoop), errors.Is(err, engine.ErrNoRoute):
@@ -154,6 +153,17 @@ func (g *Generator) Generate(ctx context.Context, body json.RawMessage) (any, er
 		return nil, ctx.Err()
 	}
 	return routeSet(criteria, routes), nil
+}
+
+// noneCanMatch tells whether the waypoints already make a route beyond the match bound: every loop through them is
+// at least as long, so none can match, and the direct loop is the answer.
+func noneCanMatch(c contract.Criteria, direct *engine.Route) bool {
+	flatOrHilly := c.ElevationGain != nil && c.ElevationGain.Shortcut != ""
+	if c.Target.Distance <= 0 || flatOrHilly || direct == nil || direct.Shortest <= 0 {
+		return false
+	}
+	targetM := c.Target.Distance * 1000
+	return direct.Shortest-targetM > matchTolerance.distance*targetM
 }
 
 // pointToPoint offers the cheapest route from the start through the waypoints to the end. There is no loop to search
