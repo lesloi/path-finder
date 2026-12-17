@@ -11,13 +11,13 @@ propose another with your arguments, then rewrite the entry. Git keeps the histo
 
 ## Map
 
-- **The IGN Plan basemap is loaded from the device.** Best French cartography at no cost and no
-  operations; IGN sees the IP address and the viewed area, so the privacy policy names it. Fallback:
-  self-hosted OSM PMTiles, mostly a style URL change.
+- **The IGN basemaps (Plan IGN and aerial photos) are loaded from the device.** Best French cartography
+  at no cost and no operations; IGN sees the IP address and the viewed area, so the privacy policy names
+  it. Fallback: self-hosted OSM PMTiles, mostly a style URL change.
 - **Points of interest are static tiles** (grid at zoom 10) built from our own OSM extract. A tile
   reveals only a ~30 km area and is cacheable; a `bbox` endpoint or Overpass would reveal exactly what
   the user looks at.
-- **The start point is searched by address or place name through the IGN Géoplateforme.**
+- **The start and end points are searched by address or place name through the IGN Géoplateforme.**
   `data.geopf.fr/geocodage/search` answers addresses (BAN), towns and places (BD TOPO), which a point
   picked on the map cannot name. The browser asks it directly: it is the same host as the tiles,
   already the only third party, so the CSP and the end-to-end guard need no other. What someone types
@@ -87,7 +87,7 @@ propose another with your arguments, then rewrite the entry. Git keeps the histo
   routes were common, and two of 120 `unpaved` requests lost a match on long road loops. The owner chose no weighted
   fallback: a shared metric cannot keep A*'s exploration order, so a route set may swap one loop for another of the same
   quality. The unit file is 317 MB and 5 s instead of 629 MB and 20 s per profile, one file per mode instead of three. The `.alt` header holds the metric, the mode and the graph fingerprint, and a
-  mismatch is refused. `build-alt -mode foot|bike` writes `foot.alt`; `-profile` writes `foot-<profile>.alt` for a
+  mismatch is refused. `build-alt -mode foot|bike` writes `<mode>.alt`; `-profile` writes `<mode>-<profile>.alt` for a
   profile whose own costs are needed (a fallback if the unit metric is too slow on a country), and the server prefers
   that file for that profile.
 - **A rebuild is served without a restart, and a file is replaced by renaming over it, never written
@@ -295,6 +295,6 @@ propose another with your arguments, then rewrite the entry. Git keeps the histo
 
 ## Naming
 
-- **A route is named after its day**, with the distance and elevation gain
-  (`28 sept. · 12,3 km · +340 m`), not after a place. The name only has to tell routes apart in
-  a watch vendor's app, and a commune would need a runtime call or a heavy file.
+- **A route is named after the day of its export**, with a generic word, the distance and the lap count
+  if any (`Itinéraire · 16,2 km · 3 tours · 28/09/2026`), not after a place. The name only has to tell
+  routes apart in a watch vendor's app, and a commune would need a runtime call or a heavy file.

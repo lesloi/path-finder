@@ -10,7 +10,7 @@ serving from these data, next to the code:
 | OpenStreetMap extracts (`.osm.pbf`) | The ways routes follow, and their surface | [download.geofabrik.de](https://download.geofabrik.de/europe/france.html)                |
 | IGN BD ALTI 25 m (`.asc`)           | Elevation of every node of the graph      | [IGN, cartes.gouv.fr](https://cartes.gouv.fr/rechercher-une-donnee/dataset/IGNF_BD-ALTI) |
 
-Map tiles (Plan IGN) are loaded by the browser from the IGN Géoplateforme: there is
+Map tiles (Plan IGN, aerial photos) are loaded by the browser from the IGN Géoplateforme: there is
 nothing to install for them.
 
 ## Requirements
@@ -148,6 +148,8 @@ graph, and the server refuses one that also has graphs beside it. In a directory
 temporary file but no `graph.bin` (a build that failed) stops the server.
 
 ## 4. Run it locally
+
+From the repository root (`cd ../..` after the build of step 3):
 
 ```sh
 export DATA_DIR=$PWD/data   # holds graph.bin and foot.alt if you built them
