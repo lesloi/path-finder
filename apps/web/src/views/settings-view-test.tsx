@@ -63,8 +63,8 @@ describe('SettingsView', () => {
   });
 
   it.each([
-    ['fr', 'Autoriser plusieurs tours'],
-    ['en', 'Allow multiple laps'],
+    ['fr', 'Boucles à plusieurs tours'],
+    ['en', 'Multi-lap loops'],
   ] as const)('names the repeat setting after the laps it allows, in %s', (language, label) => {
     renderView(language);
 
