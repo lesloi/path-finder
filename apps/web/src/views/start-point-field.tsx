@@ -60,14 +60,18 @@ export function StartPointField({
   const generation = useRef(0);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const request = useRef<AbortController | undefined>(undefined);
-  // A new start point, from the map, the location or a place, replaces what is typed and closes the list.
-  if (shown !== shownBefore) {
-    setShownBefore(shown);
-    setDraft(shown);
+  // Forgets what the last text brought: its error, and its list of places.
+  function clearSearch() {
     setUnreadable(false);
     setOpen(false);
     setPlaces([]);
     setStatus('idle');
+  }
+  // A new start point, from the map, the location or a place, replaces what is typed and closes the list.
+  if (shown !== shownBefore) {
+    setShownBefore(shown);
+    setDraft(shown);
+    clearSearch();
   }
   const inputId = useId();
   const noteId = useId();
@@ -97,10 +101,7 @@ export function StartPointField({
   function reset() {
     cancel();
     setDraft(shown);
-    setUnreadable(false);
-    setOpen(false);
-    setPlaces([]);
-    setStatus('idle');
+    clearSearch();
   }
 
   function close() {
@@ -128,20 +129,14 @@ export function StartPointField({
   function accept(position: Position, found?: string) {
     cancel();
     setDraft(found !== undefined && !desktop ? found : formatPosition(position, language));
-    setUnreadable(false);
-    setOpen(false);
-    setPlaces([]);
-    setStatus('idle');
+    clearSearch();
     if (found === undefined) onStartChange(position);
     else onPlaceChange(position, found);
   }
 
   function change(value: string) {
     setDraft(value);
-    setUnreadable(false);
-    setOpen(false);
-    setPlaces([]);
-    setStatus('idle');
+    clearSearch();
     cancel();
     const text = value.trim();
     if (isPlaceQuery(text)) timer.current = setTimeout(() => void lookup(text), PLACE_SEARCH_DELAY);
