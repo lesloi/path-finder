@@ -34,9 +34,7 @@ export function useRoutePoints({
   dropRoutes,
   unhighlightWaypoint,
 }: {
-  /** Lets go of the route selected. */
   deselect: () => void;
-  /** Drops the routes found. */
   dropRoutes: () => void;
   unhighlightWaypoint: () => void;
 }) {

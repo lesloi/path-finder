@@ -5,7 +5,6 @@ import { type Position } from '../core/index.ts';
 // Some browsers never call back when the permission prompt is dismissed; the 10 s timeout starts only after it is granted.
 const LOCATE_GIVE_UP = 15_000;
 
-/** The device location, asked for when the user taps a "My location" button. */
 export function useLocate({
   onStart,
   onPosition,
